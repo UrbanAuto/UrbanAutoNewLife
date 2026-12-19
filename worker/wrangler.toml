@@ -1,0 +1,9 @@
+name = "urban-auto-sticker"
+main = "sticker-worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Сайти, яким дозволено звертатися до воркера (через кому)
+ALLOWED_ORIGINS = "https://urbanauto.github.io"
+
+# Ключ API додається командою:  npx wrangler secret put STICKER_API_KEY

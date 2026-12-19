@@ -9,16 +9,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2339a0ff'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='800' font-size='20' text-anchor='middle' fill='%2307122b'%3EU%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=20261123l" />
+  <link rel="stylesheet" href="css/style.css?v=20261219a" />
 </head>
 <body>
   <header class="top">
     <div class="brand"><span class="brand-mark">U</span> Urban Auto</div>
     <p class="tagline">Калькулятор повної вартості авто з США</p>
-    <div class="modes" id="modeSwitch" role="tablist" aria-label="Країна доставки">
-      <button type="button" role="tab" data-mode="ua" class="on" aria-selected="true">🇺🇦 Україна</button>
-      <button type="button" role="tab" data-mode="eu" aria-selected="false">🇪🇺 Європа</button>
-      <button type="button" role="tab" data-mode="ca" aria-selected="false">🇨🇦 Канада</button>
+    <div class="modebar">
+      <div class="modes" id="modeSwitch" role="tablist" aria-label="Країна доставки">
+        <button type="button" role="tab" data-mode="ua" class="on" aria-selected="true">🇺🇦 Україна</button>
+        <button type="button" role="tab" data-mode="eu" aria-selected="false">🇪🇺 Європа</button>
+        <button type="button" role="tab" data-mode="ca" aria-selected="false">🇨🇦 Канада</button>
+      </div>
+      <div class="modes" id="toolSwitch" role="tablist" aria-label="Інструменти">
+        <button type="button" role="tab" data-mode="ws" aria-selected="false">🏷️ Free Window Sticker</button>
+      </div>
     </div>
   </header>
 
@@ -308,6 +313,44 @@
     </aside>
   </main>
 
+  <!-- FREE WINDOW STICKER: безкоштовний window sticker (PDF) за VIN -->
+  <main class="layout" id="wsView" hidden>
+    <section class="card form">
+      <h2>Free Window Sticker <span class="tag">безкоштовно</span></h2>
+
+      <label class="field">
+        <span class="label">VIN-код <em id="wsCount">0 / 17</em></span>
+        <input id="wsVin" class="vin" type="text" maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="1C4RDJDG2HC830143" />
+      </label>
+      <p class="note ws-hint" id="wsVinHint" hidden></p>
+
+      <label class="field">
+        <span class="label">Марка</span>
+        <select id="wsBrand"></select>
+      </label>
+
+      <button type="button" class="primary-btn" id="wsBtn" disabled>Отримати Window Sticker</button>
+      <div class="ws-status" id="wsStatus" role="status" aria-live="polite"></div>
+
+      <div class="ws-preview" id="wsPreview" hidden>
+        <iframe id="wsFrame" title="Window Sticker"></iframe>
+        <a id="wsDownload" class="copy-btn" href="#">Завантажити PDF</a>
+      </div>
+    </section>
+
+    <aside class="card result">
+      <h2>Підтримувані марки</h2>
+      <div class="chipbtns" id="wsBrands"></div>
+      <p class="note">Стікер можна отримати лише для цих марок і тільки якщо VIN є в базі стікерів. Натисніть марку, щоб обрати її.</p>
+
+      <div class="ws-recent-head">
+        <h2>Останні запити</h2>
+        <button type="button" class="linkbtn" id="wsRecentClear" hidden>Очистити</button>
+      </div>
+      <div id="wsRecent" class="recents"></div>
+    </aside>
+  </main>
+
   <footer class="foot">Urban Auto · розрахунок орієнтовний</footer>
 
   <script src="js/data/copart-data.js"></script>
@@ -320,9 +363,11 @@
   <script src="js/data/ca-data.js?v=20261123l"></script>
   <script src="js/app.js?v=20261123l"></script>
   <script src="js/lot.js?v=20261123l"></script>
-  <script src="js/eu.js?v=20261123l"></script>
+  <script src="js/eu.js?v=20261219a"></script>
   <script src="js/ca.js?v=20261123l"></script>
   <script src="js/copy.js?v=20261123l"></script>
+  <script src="js/sticker-config.js?v=20261219a"></script>
+  <script src="js/sticker.js?v=20261219a"></script>
   <script src="js/snow.js"></script>
 </body>
 </html>

@@ -141,17 +141,18 @@ $('euAuctionSeg').addEventListener('click', (ev) => {
 
 /* Перемикач Україна / Європа (вибір запам'ятовується) */
 function setMode(mode) {
-  const eu = mode === 'eu', ca = mode === 'ca';
-  $('modeSwitch').querySelectorAll('button').forEach((x) => {
+  const eu = mode === 'eu', ca = mode === 'ca', ws = mode === 'ws';
+  document.querySelectorAll('.modes button').forEach((x) => {   // країни + інструменти (Window Sticker)
     const on = x.dataset.mode === mode; x.classList.toggle('on', on); x.setAttribute('aria-selected', on);
   });
-  $('uaView').hidden = eu || ca; $('euView').hidden = !eu; $('caView').hidden = !ca;
-  document.title = eu ? 'Urban Auto — Європа' : ca ? 'Urban Auto — Канада' : 'Urban Auto — Калькулятор авто з США';
+  $('uaView').hidden = eu || ca || ws; $('euView').hidden = !eu; $('caView').hidden = !ca; $('wsView').hidden = !ws;
+  document.title = eu ? 'Urban Auto — Європа' : ca ? 'Urban Auto — Канада' : ws ? 'Urban Auto — Free Window Sticker'
+    : 'Urban Auto — Калькулятор авто з США';
   try { localStorage.setItem('ua-mode', mode); } catch (e) { /* ігноруємо */ }
 }
-$('modeSwitch').addEventListener('click', (ev) => {
+document.querySelectorAll('.modes').forEach((box) => box.addEventListener('click', (ev) => {
   const b = ev.target.closest('button'); if (b) setMode(b.dataset.mode);
-});
+}));
 
 fillEuSites(); calcEu(); fetchNbp();
-try { const m = localStorage.getItem('ua-mode'); if (m === 'eu' || m === 'ca') setMode(m); } catch (e) { /* ігноруємо */ }
+try { const m = localStorage.getItem('ua-mode'); if (m === 'eu' || m === 'ca' || m === 'ws') setMode(m); } catch (e) { /* ігноруємо */ }

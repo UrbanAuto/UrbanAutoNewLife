@@ -1,1 +1,5 @@
 .DS_Store
+# Локальний ключ API (Free Window Sticker) — не публікувати
+js/sticker-config.local.js
+worker/.dev.vars
+worker/node_modules/
