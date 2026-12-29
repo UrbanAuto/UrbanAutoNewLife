@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2339a0ff'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='800' font-size='20' text-anchor='middle' fill='%2307122b'%3EU%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=20261230a" />
+  <link rel="stylesheet" href="css/style.css?v=20261230d" />
 </head>
 <body>
   <header class="top">
@@ -328,10 +328,16 @@
 
     <section class="card form" id="pinFormCard" hidden>
       <h2>Закріпити авто <span class="tag">пошук</span></h2>
-      <label class="field">
-        <span class="label">Менеджер</span>
-        <input id="pinManager" type="text" maxlength="40" autocomplete="off" placeholder="Ваше ім'я" />
-      </label>
+      <div class="row2">
+        <label class="field">
+          <span class="label">Менеджер</span>
+          <input id="pinManager" type="text" maxlength="40" autocomplete="off" placeholder="Ваше ім'я" />
+        </label>
+        <label class="field">
+          <span class="label">Нік у Telegram <em>вас відмітять</em></span>
+          <input id="pinNick" type="text" maxlength="33" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@ivan_manager" />
+        </label>
+      </div>
       <div class="row2">
         <label class="field"><span class="label">Марка</span>
           <input id="pinMake" type="text" list="pinMakes" maxlength="40" autocomplete="off" placeholder="BMW" /></label>
@@ -431,7 +437,7 @@
   <script src="js/ca.js?v=20261230a"></script>
   <script src="js/copy.js?v=20261230a"></script>
   <script src="js/lots-config.js?v=20261230b"></script>
-  <script src="js/pins.js?v=20261230c"></script>
+  <script src="js/pins.js?v=20261230d"></script>
   <script src="js/sticker-config.js?v=20261219b"></script>
   <script src="js/sticker.js?v=20261219b"></script>
   <script src="js/snow.js"></script>

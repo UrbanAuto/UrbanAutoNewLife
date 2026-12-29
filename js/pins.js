@@ -7,7 +7,7 @@
   if (!$id('pinView')) return;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const base = () => String((window.LOTS_CONFIG && window.LOTS_CONFIG.endpoint) || '').replace(/\/+$/, '');
-  const KEY_CODE = 'pins-team-code', KEY_MGR = 'pins-manager';
+  const KEY_CODE = 'pins-team-code', KEY_MGR = 'pins-manager', KEY_NICK = 'pins-nick';
   const store = {
     get: (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ігноруємо */ } },
@@ -55,6 +55,7 @@
     if (!base()) { gate('Сервіс закріплених пошуків ще не підключено: адреса не вказана в js/lots-config.js.'); return; }
     if (!store.get(KEY_CODE)) { gate('Введіть код доступу команди, щоб бачити й додавати пошуки.'); return; }
     $id('pinManager').value = $id('pinManager').value || store.get(KEY_MGR);
+    $id('pinNick').value = $id('pinNick').value || store.get(KEY_NICK);
     show('main');
     configureTg();
     await load();
@@ -119,7 +120,7 @@
       return `<article class="pin" data-id="${w.id}">
         <div class="pin-top"><b>${esc(title)}</b><span class="pin-badge">${w.platform ? (w.platform === 'copart' ? 'Copart' : 'IAAI') : 'Copart · IAAI'}</span></div>
         ${criteria(w) ? `<div class="pin-crit">${criteria(w)}</div>` : ''}
-        <div class="pin-who">👤 <b>${esc(w.manager)}</b> <span class="tgflag ${w.tg_linked ? 'ok' : 'warn'}">${w.tg_linked ? 'Telegram ✓' : 'без Telegram'}</span> · додано ${fmtStamp(w.created_at)}</div>
+        <div class="pin-who">👤 <b>${esc(w.manager)}</b>${w.tg_username ? ` <span class="nick">@${esc(w.tg_username)}</span>` : ''} <span class="tgflag ${w.tg_linked ? 'ok' : 'warn'}">${w.tg_linked ? 'Telegram ✓' : 'без Telegram'}</span> · додано ${fmtStamp(w.created_at)}</div>
         ${w.note ? `<div class="pin-note">📝 ${esc(w.note)}</div>` : ''}
         <div class="pin-stat">${status}</div>
         <div class="pin-actions"><button type="button" class="linkbtn" data-act="alerts">${open ? 'Сховати знайдені' : 'Показати знайдені'}</button><button type="button" class="linkbtn danger" data-act="del">Прибрати</button></div>
@@ -150,15 +151,17 @@
     const val = (id) => $id(id).value.trim();
     const manager = val('pinManager');
     if (!manager) { setStatus('err', 'Вкажіть ім\'я менеджера.'); $id('pinManager').focus(); return; }
+    const nick = val('pinNick').replace(/^@+/, '');
+    if (!/^[A-Za-z0-9_]{5,32}$/.test(nick)) { setStatus('err', 'Вкажіть ваш нік у Telegram (5–32 символи: латиниця, цифри, _), наприклад @ivan_manager — за ним вас відмітять у сповіщенні.'); $id('pinNick').focus(); return; }
     if (!val('pinMake') && !val('pinModel') && !val('pinQuery')) { setStatus('err', 'Вкажіть марку, модель або VIN.'); $id('pinMake').focus(); return; }
     const body = {
-      manager, platform: val('pinPlatform'), make: val('pinMake'), model: val('pinModel'), query: val('pinQuery'), note: val('pinNote'),
+      manager, tg_username: nick, platform: val('pinPlatform'), make: val('pinMake'), model: val('pinModel'), query: val('pinQuery'), note: val('pinNote'),
       year_from: val('pinYearFrom'), year_to: val('pinYearTo'), price_max: val('pinPrice'),
     };
     $id('pinAdd').disabled = true; setStatus('', 'Зберігаю…');
     try {
       await api('/watches', { method: 'POST', body: JSON.stringify(body) });
-      store.set(KEY_MGR, manager);
+      store.set(KEY_MGR, manager); store.set(KEY_NICK, nick);
       ['pinMake', 'pinModel', 'pinYearFrom', 'pinYearTo', 'pinPrice', 'pinQuery', 'pinNote'].forEach((id) => { $id(id).value = ''; });
       setStatus('ok', 'Закріплено ✓ Перша перевірка вже йде; далі сповіщення про авто з датою торгів — щодня о 16:00 за Києвом.');
       state.filter = '';
@@ -178,7 +181,7 @@
     const dm = !!(h && h.tg_dm), chat = !!(h && h.tg_chat);
     $id('pinTgBtn').hidden = !dm;
     $id('pinTgNote').textContent = dm ? 'Вкажіть ім\'я й підключіть Telegram, щоб повідомлення приходили вам особисто.'
-      : chat ? 'Сповіщення приходять у спільний чат Urban Auto в Telegram — з вашим ім\'ям у повідомленні.'
+      : chat ? 'Сповіщення приходять у групу Urban Auto Київ у Telegram: вас відмітять за ніком, а якщо в лоті є Buy Now, одразу буде сума «під ключ».'
       : h ? 'Telegram-сповіщення ще не налаштовані адміністратором: знайдені авто видно в списку нижче.' : '';
   }
 

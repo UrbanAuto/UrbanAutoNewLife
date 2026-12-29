@@ -88,6 +88,25 @@ t('digestMessages splits long digests under the Telegram limit', () => {
   assert.equal(digestMessages(w, alerts.slice(0, 2), true).length, 1); assert.deepEqual(digestMessages(w, [], true), []);
   assert.ok(digestMessages(w, alerts, true, 3500).every((m) => m.text.length < 4096));
 });
+t('buildDigest: Buy Now → лише фінальна сума «під ключ» (без розписування), нік менеджера', () => {
+  const calc = JSON.stringify({ ok: true, kind: 'ua', total: 9874, parts: [['лот', 2950], ['збір', 535]], notes: ['майданчик приблизно: Orlando'], site: 'Orlando' });
+  const txt = buildDigest({ manager: 'Іван', tg_username: 'ivan_nick', make: 'VW' }, [
+    { title: '2021 VW ATLAS', location: 'Orlando-North (FL)', platform: 'iaai', auction_at: '2026-12-30T14:30:00+00:00', price: 25, buy_now: 2950, currency: 'USD', url: 'u', calc },
+    { title: '2018 BMW X5', location: 'Miami (FL)', platform: 'copart', auction_at: '2026-12-30T14:30:00+00:00', price: 5700, buy_now: null, currency: 'USD', url: 'u2', calc: null },
+    { title: '2019 KIA', location: 'X (NY)', platform: 'copart', auction_at: '2026-12-30T14:30:00+00:00', price: null, buy_now: 3000, currency: 'USD', url: 'u3', calc: JSON.stringify({ ok: false, reason: 'локації немає в таблиці логістики' }) }], true);
+  assert.ok(txt.includes('Менеджер: <b>Іван</b> @ivan_nick'));
+  assert.ok(txt.includes('🧮 Під ключ за Buy Now: <b>≈ $9 874</b>'));
+  assert.ok(!txt.includes('збір') && !txt.includes('логістика') && !txt.includes('майданчик приблизно'));   // без розписування
+  assert.equal((txt.match(/🧮/g) || []).length, 2);                                                         // лот без Buy Now — без розрахунку
+  assert.ok(txt.includes('не пораховано (локації немає в таблиці логістики)'));
+  assert.ok(!buildDigest({ manager: 'A', make: 'X' }, [], true).includes('@'));
+});
+t('validateWatch: нік у Telegram', () => {
+  assert.equal(validateWatch({ manager: 'a', make: 'BMW', tg_username: '@Ivan_Manager' }).watch.tg_username, 'Ivan_Manager');
+  assert.equal(validateWatch({ manager: 'a', make: 'BMW', tg_username: 'ivan_manager' }).watch.tg_username, 'ivan_manager');
+  assert.equal(validateWatch({ manager: 'a', make: 'BMW' }).watch.tg_username, null);
+  for (const bad of ['ab', 'with space', 'кирилиця_нік', 'x'.repeat(33), 'a-b-c-d']) assert.ok(validateWatch({ manager: 'a', make: 'BMW', tg_username: bad }).error, bad);
+});
 t('buildDigest shows C$ for Canadian lots', () => {
   const txt = buildDigest({ manager: 'A', make: 'MITSUBISHI' }, [{ title: '2012 MITSUBISHI I MIEV', location: 'Cookstown (ON)', platform: 'copart', auction_at: '2026-12-30T18:00:00+00:00', price: 200, buy_now: 1400, currency: 'CAD', url: 'u' }], false);
   assert.ok(txt.includes('ставка C$200') && txt.includes('Buy Now C$1 400') && !txt.includes(' $200'));

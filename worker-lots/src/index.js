@@ -9,6 +9,8 @@
  * Документація API: https://apibara.tech/en/products/vehicle-auction-data-api/docs
  */
 
+import { calcBuyNow, DEFAULT_RATE } from './calc.js';
+
 const DEFAULT_API = 'https://apibara.tech/api/v1/vehicle-auction';
 const DEFAULT_TG = 'https://api.telegram.org';
 const LOT_HOSTS = ['copart.com', 'copart.ca', 'iaai.com'];
@@ -175,13 +177,27 @@ async function handleLot(request, env, cors, ctx) {
   }
 }
 
+/* ---------- Курс EUR→USD для розрахунку (як на сайті: НБУ; запасний 1.04) ---------- */
+let rateCache = { value: 0, at: 0 };
+async function getRate(env) {
+  if (Number(env.EUR_USD) > 0) return Number(env.EUR_USD);
+  if (rateCache.value && Date.now() - rateCache.at < 6 * 3600e3) return rateCache.value;
+  try {
+    const res = await fetch(env.NBU_URL || 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json');
+    const d = await res.json();
+    const usd = d.find((x) => x.cc === 'USD'), eur = d.find((x) => x.cc === 'EUR');
+    if (usd && eur && usd.rate > 0 && eur.rate > 0) rateCache = { value: eur.rate / usd.rate, at: Date.now() };
+  } catch (e) { /* лишаємо попереднє/запасне значення */ }
+  return rateCache.value || DEFAULT_RATE;
+}
+
 /* ---------- Закріплені пошуки ---------- */
 const cleanStr = (v, max) => String(v ?? '').trim().slice(0, max);
 const intOrNull = (v, lo, hi) => { if (v === '' || v === null || v === undefined) return null; const n = Math.trunc(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : NaN; };
 
 export function validateWatch(b) {
   const w = {
-    manager: cleanStr(b.manager, 40), platform: cleanStr(b.platform, 10).toLowerCase(),
+    manager: cleanStr(b.manager, 40), tg_username: cleanStr(b.tg_username, 40).replace(/^@+/, '') || null, platform: cleanStr(b.platform, 10).toLowerCase(),
     make: cleanStr(b.make, 40).toUpperCase() || null, model: cleanStr(b.model, 40).toUpperCase() || null, query: cleanStr(b.query, 60) || null,
     year_from: intOrNull(b.year_from, 1980, 2035), year_to: intOrNull(b.year_to, 1980, 2035), price_max: intOrNull(b.price_max, 1, 1000000),
     note: cleanStr(b.note, 300) || null,
@@ -190,6 +206,7 @@ export function validateWatch(b) {
   if (!['', 'copart', 'iaai'].includes(w.platform)) return { error: 'Аукціон: Copart, IAAI або будь-який.' };
   for (const k of ['year_from', 'year_to', 'price_max']) if (Number.isNaN(w[k])) return { error: `Некоректне значення: ${k}.` };
   if (w.year_from && w.year_to && w.year_from > w.year_to) return { error: 'Рік «від» більший за «до».' };
+  if (w.tg_username && !/^[A-Za-z0-9_]{5,32}$/.test(w.tg_username)) return { error: 'Нік у Telegram: 5–32 символи (латиниця, цифри, _), наприклад @ivan_manager.' };
   if (!w.make && !w.model && !w.query) return { error: 'Вкажіть марку, модель або VIN/пошуковий рядок.' };
   return { watch: w };
 }
@@ -221,8 +238,8 @@ async function handleWatches(request, env, cors, path, ctx) {
       .bind(w.manager, w.platform, w.make || '', w.model || '', w.query || '', w.year_from || 0, w.year_to || 0, w.price_max || 0).first();
     if (dup) return fail(409, 'duplicate', 'Такий пошук у цього менеджера вже є.', cors);
     await env.DB.prepare('INSERT OR IGNORE INTO managers (name) VALUES (?)').bind(w.manager).run();
-    const r = await env.DB.prepare(`INSERT INTO watches (manager, platform, make, model, query, year_from, year_to, price_max, note)
-      VALUES (?,?,?,?,?,?,?,?,?)`).bind(w.manager, w.platform, w.make, w.model, w.query, w.year_from, w.year_to, w.price_max, w.note).run();
+    const r = await env.DB.prepare(`INSERT INTO watches (manager, tg_username, platform, make, model, query, year_from, year_to, price_max, note)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(w.manager, w.tg_username, w.platform, w.make, w.model, w.query, w.year_from, w.year_to, w.price_max, w.note).run();
     const row = await env.DB.prepare(`${WATCH_SELECT} WHERE w.id = ?`).bind(r.meta.last_row_id).first();
     // Перша перевірка одразу після створення (1 запит до Apibara) — далі пошук перевіряється раз на день
     if (ctx) ctx.waitUntil(checkWatchSafe(env, row, new Date()));
@@ -306,12 +323,19 @@ function watchTitle(w) {
 const fmtKyiv = (iso) => new Date(iso).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const money = (n, cur) => (n ? (cur === 'CAD' ? 'C$' : '$') + Number(n).toLocaleString('en-US').replace(/,/g, ' ') : null);
 
+function parseCalc(raw) { if (!raw) return null; try { return typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return null; } }
+
 export function buildDigest(w, alerts, viaGroup) {
-  const lines = [`🔔 <b>Знайдено авто для пошуку</b>`, viaGroup ? `👤 Менеджер: <b>${esc(w.manager)}</b>` : null, `🔎 ${esc(watchTitle(w))}`, w.note ? `📝 ${esc(w.note)}` : null, ''].filter((x) => x !== null);
+  const nick = w.tg_username ? ` @${esc(w.tg_username)}` : '';
+  const lines = [`🔔 <b>Знайдено авто для пошуку</b>`, viaGroup ? `👤 Менеджер: <b>${esc(w.manager)}</b>${nick}` : null, `🔎 ${esc(watchTitle(w))}`, w.note ? `📝 ${esc(w.note)}` : null, ''].filter((x) => x !== null);
   for (const a of alerts) {
     const price = [a.price ? `ставка ${money(a.price, a.currency)}` : null, a.buy_now ? `Buy Now ${money(a.buy_now, a.currency)}` : null].filter(Boolean).join(' · ');
     lines.push(`🚗 <b>${esc(a.title)}</b>`, `📍 ${esc(a.location)} · ${a.platform === 'copart' ? 'Copart' : 'IAAI'}`, `📅 Торги: ${fmtKyiv(a.auction_at)} (Київ)`);
     if (price) lines.push(`💵 ${price}`);
+    const c = parseCalc(a.calc);
+    if (c && c.ok) {
+      lines.push(`🧮 Під ключ за Buy Now${c.kind === 'ca' ? ' (Канада)' : ''}: <b>≈ ${money(c.total)}</b>`);   // лише фінальна сума, без розписування
+    } else if (c && c.reason) lines.push(`🧮 Під ключ за Buy Now: не пораховано (${esc(c.reason)})`);
     if (a.url) lines.push(`🔗 ${esc(a.url)}`);
     lines.push('');
   }
@@ -340,13 +364,15 @@ async function checkWatch(env, w, now) {
     cursor = res.meta && res.meta.next_cursor;
     if (!cursor) break;
   }
-  let found = 0;
+  let found = 0, rate = 0;
   for (const v of items) {
     const n = normalizeVehicle(v);
     if (!n.auction.date || n.auction.finished || new Date(n.auction.date) <= now) continue;   // потрібна майбутня дата торгів
     found++;
-    await env.DB.prepare(`INSERT OR IGNORE INTO alerts (watch_id, platform, lot, auction_at, title, location, price, buy_now, currency, url) VALUES (?,?,?,?,?,?,?,?,?,?)`)
-      .bind(w.id, n.platform, n.lot, n.auction.date, n.title, n.location.display, n.pricing.current_bid, n.pricing.buy_now, n.currency, n.url).run();
+    let calc = null;
+    if (n.pricing.buy_now) { rate = rate || await getRate(env); calc = calcBuyNow(n, rate, now); }   // розрахунок «під ключ» за Buy Now
+    await env.DB.prepare(`INSERT OR IGNORE INTO alerts (watch_id, platform, lot, auction_at, title, location, price, buy_now, currency, url, calc) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(w.id, n.platform, n.lot, n.auction.date, n.title, n.location.display, n.pricing.current_bid, n.pricing.buy_now, n.currency, n.url, calc ? JSON.stringify(calc) : null).run();
   }
   await env.DB.prepare("UPDATE watches SET last_checked_at = datetime('now'), last_found = ?, last_error = NULL WHERE id = ?").bind(found, w.id).run();
 

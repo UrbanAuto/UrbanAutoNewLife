@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS managers (
 CREATE TABLE IF NOT EXISTS watches (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
   manager         TEXT NOT NULL,
+  tg_username     TEXT,                          -- нік менеджера в Telegram (без @), для згадки в сповіщенні
   platform        TEXT NOT NULL DEFAULT '',      -- '', 'copart', 'iaai'
   make            TEXT,
   model           TEXT,
@@ -37,6 +38,7 @@ CREATE TABLE IF NOT EXISTS alerts (
   price      INTEGER,
   buy_now    INTEGER,
   currency   TEXT,                          -- USD | CAD (лоти Канади)
+  calc       TEXT,                          -- JSON: розрахунок «під ключ» за Buy Now
   url        TEXT,
   found_at   TEXT NOT NULL DEFAULT (datetime('now')),
   sent_at    TEXT,
