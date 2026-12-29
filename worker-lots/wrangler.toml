@@ -7,10 +7,10 @@ compatibility_date = "2026-01-01"
 CHECK_HOUR_KYIV = "16"
 # Сайти, яким дозволено звертатися до воркера (через кому)
 ALLOWED_ORIGINS = "https://urbanauto.github.io"
-# Ім'я бота без @ (для кнопки «Підключити Telegram»); можна лишити порожнім
+# Ім'я бота без @ для особистих повідомлень менеджерам («Підключити Telegram»). Потрібен ВЛАСНИЙ вебхук бота на /tg/webhook,
+# тому для бота з уже зайнятим вебхуком (Tracking) залишайте порожнім: сповіщення йдуть у спільний чат
 TELEGRAM_BOT_USERNAME = ""
-# Запасний чат (група), куди йдуть сповіщення менеджерів, які ще не підключили Telegram. Порожньо = не надсилати
-TELEGRAM_GROUP_ID = ""
+# Чат для сповіщень (id групи або особистого чату) зберігається як секрет TELEGRAM_GROUP_ID, а не тут
 
 [[d1_databases]]
 binding = "DB"
@@ -23,4 +23,4 @@ database_id = "6dc57a96-741a-45a7-83a9-4e46717ff995"
 crons = ["0 13 * * *", "0 14 * * *"]
 
 # Секрети (npx wrangler secret put <ІМ'Я>):
-#   APIBARA_KEY, TEAM_CODE, TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET
+#   APIBARA_KEY, TEAM_CODE, TELEGRAM_BOT_TOKEN, TELEGRAM_GROUP_ID (+ WEBHOOK_SECRET, якщо потрібні особисті повідомлення)

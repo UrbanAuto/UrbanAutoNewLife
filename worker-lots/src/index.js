@@ -404,7 +404,9 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/tg/webhook' && request.method === 'POST') return handleTgWebhook(request, env);
-    if (path === '/health') return json({ ok: true, key: !!env.APIBARA_KEY, team_code: !!env.TEAM_CODE, telegram: !!env.TELEGRAM_BOT_TOKEN, db: !!env.DB }, 200, cors);
+    if (path === '/health') return json({ ok: true, key: !!env.APIBARA_KEY, team_code: !!env.TEAM_CODE, telegram: !!env.TELEGRAM_BOT_TOKEN, db: !!env.DB,
+      // tg_dm — чи можна підключати особисті чати менеджерів (потрібен вебхук бота); tg_chat — чи задано спільний чат для сповіщень
+      tg_dm: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_USERNAME && env.WEBHOOK_SECRET), tg_chat: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_GROUP_ID) }, 200, cors);
 
     if (path === '/lot' && request.method === 'GET') {
       if (!originAllowed(request, env)) return fail(403, 'forbidden', 'Доступ лише з сайту Urban Auto.', cors);

@@ -33,8 +33,11 @@ npx wrangler deploy
 Потім:
 1. Адресу воркера впишіть у `js/lots-config.js` → `endpoint`.
 2. У `wrangler.toml` вкажіть `TELEGRAM_BOT_USERNAME` (без @) і за потреби `TELEGRAM_GROUP_ID` (група для менеджерів без підключеного Telegram) та розгорніть ще раз.
-3. Вебхук Telegram (замініть значення):
-   `https://api.telegram.org/bot<ТОКЕН>/setWebhook?url=<АДРЕСА_ВОРКЕРА>/tg/webhook&secret_token=<WEBHOOK_SECRET>`
+3. **Куди йдуть сповіщення.** Воркер шле їх у чат із секрету `TELEGRAM_GROUP_ID` (id групи або особистого чату), вказуючи ім'я менеджера. Токен бота — секрет `TELEGRAM_BOT_TOKEN`.
+   Зараз це бот `@urbanauto_tracking_bot` (Tracking): його вебхук зайнятий воркером `urban-auto-tracking`, тому ми лише **надсилаємо** повідомлення (`sendMessage`) і вебхук **не чіпаємо** (Telegram дозволяє один вебхук на бота).
+4. *Необов'язково — особисті повідомлення менеджерам.* Потрібен бот із вільним вебхуком (окремий бот із BotFather): задайте секрети `WEBHOOK_SECRET`, змінну `TELEGRAM_BOT_USERNAME`
+   й виставте вебхук: `https://api.telegram.org/bot<ТОКЕН>/setWebhook?url=<АДРЕСА_ВОРКЕРА>/tg/webhook&secret_token=<WEBHOOK_SECRET>`. Тоді з'явиться кнопка «Підключити Telegram»
+   (менеджер натискає Start у боті, і сповіщення йдуть йому особисто).
 
 ## Ліміти Apibara і витрата запитів
 Тариф Basic дає 50 000 запитів на місяць. Витрата:

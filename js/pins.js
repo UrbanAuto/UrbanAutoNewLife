@@ -56,6 +56,7 @@
     if (!store.get(KEY_CODE)) { gate('Введіть код доступу команди, щоб бачити й додавати пошуки.'); return; }
     $id('pinManager').value = $id('pinManager').value || store.get(KEY_MGR);
     show('main');
+    configureTg();
     await load();
     state.timer = setInterval(() => { if (!$id('pinView').hidden) load(true); }, 60000);
   }
@@ -170,6 +171,17 @@
   }
 
   /* ---------- Telegram ---------- */
+  // Без вебхука бота особисті повідомлення неможливі: тоді сповіщення йдуть у спільний чат Urban Auto з ім'ям менеджера
+  async function configureTg() {
+    let h = null;
+    try { h = await (await fetch(base() + '/health')).json(); } catch (e) { /* ігноруємо */ }
+    const dm = !!(h && h.tg_dm), chat = !!(h && h.tg_chat);
+    $id('pinTgBtn').hidden = !dm;
+    $id('pinTgNote').textContent = dm ? 'Вкажіть ім\'я й підключіть Telegram, щоб повідомлення приходили вам особисто.'
+      : chat ? 'Сповіщення приходять у спільний чат Urban Auto в Telegram — з вашим ім\'ям у повідомленні.'
+      : h ? 'Telegram-сповіщення ще не налаштовані адміністратором: знайдені авто видно в списку нижче.' : '';
+  }
+
   async function tgConnect(openWindow) {
     const manager = $id('pinManager').value.trim();
     const note = $id('pinTgNote');
