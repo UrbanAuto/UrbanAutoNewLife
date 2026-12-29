@@ -17,10 +17,15 @@ binding = "DB"
 database_name = "urban-auto-lots"
 database_id = "6dc57a96-741a-45a7-83a9-4e46717ff995"
 
+# Сервісний зв'язок із собою: щоденна перевірка розкладається на окремі запуски (ліміти безкоштовного тарифу)
+[[services]]
+binding = "SELF"
+service = "urban-auto-lots"
+
 [triggers]
 # Перевірка закріплених пошуків раз на день о 16:00 за Києвом. Cron задається в UTC, тому запуск о 13:00 і 14:00 UTC,
 # а сам воркер виконує перевірку лише тоді, коли в Києві 16:00 (взимку 14:00 UTC, влітку 13:00 UTC)
 crons = ["0 13 * * *", "0 14 * * *"]
 
 # Секрети (npx wrangler secret put <ІМ'Я>):
-#   APIBARA_KEY, TEAM_CODE, TELEGRAM_BOT_TOKEN, TELEGRAM_GROUP_ID (+ WEBHOOK_SECRET, якщо потрібні особисті повідомлення)
+#   APIBARA_KEY, TEAM_CODE (код менеджерів), ADMIN_CODE (код адміністратора), TELEGRAM_BOT_TOKEN, TELEGRAM_GROUP_ID (+ WEBHOOK_SECRET, якщо потрібні особисті повідомлення)

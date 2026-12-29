@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS alerts (
   url        TEXT,
   found_at   TEXT NOT NULL DEFAULT (datetime('now')),
   sent_at    TEXT,
+  msg_chat   TEXT,                          -- чат, куди надіслано повідомлення про лот
+  msg_id     INTEGER,                       -- id повідомлення в Telegram (щоб видалити)
+  deleted_at TEXT,                          -- адміністратор прибрав лот (рядок лишається, щоб лот не надсилався знову)
   UNIQUE (watch_id, platform, lot, auction_at)
 );
 CREATE INDEX IF NOT EXISTS idx_alerts_watch ON alerts(watch_id, sent_at);

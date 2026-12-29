@@ -17,7 +17,7 @@
     'SUBARU', 'TESLA', 'PORSCHE', 'LAND ROVER', 'VOLVO', 'CADILLAC', 'GMC', 'BUICK', 'INFINITI', 'ACURA', 'MITSUBISHI', 'FIAT', 'ALFA ROMEO', 'MINI', 'JAGUAR', 'RAM'];
   $id('pinMakes').innerHTML = MAKES.map((m) => `<option value="${m}"></option>`).join('');
 
-  const state = { watches: [], filter: '', open: new Set(), alerts: {}, timer: 0, loading: false };
+  const state = { watches: [], filter: '', open: new Set(), alerts: {}, timer: 0, loading: false, admin: false };
 
   /* ---------- Запити ---------- */
   async function api(path, opts = {}) {
@@ -53,7 +53,7 @@
   async function enter() {
     stopTimer();
     if (!base()) { gate('Сервіс закріплених пошуків ще не підключено: адреса не вказана в js/lots-config.js.'); return; }
-    if (!store.get(KEY_CODE)) { gate('Введіть код доступу команди, щоб бачити й додавати пошуки.'); return; }
+    if (!store.get(KEY_CODE)) { gate('Введіть код доступу, щоб бачити й додавати пошуки.'); return; }
     $id('pinManager').value = $id('pinManager').value || store.get(KEY_MGR);
     $id('pinNick').value = $id('pinNick').value || store.get(KEY_NICK);
     show('main');
@@ -63,15 +63,18 @@
   }
   function stopTimer() { clearInterval(state.timer); state.timer = 0; }
 
+  function resetSession() { state.watches = []; state.open.clear(); state.alerts = {}; state.admin = false; state.filter = ''; }
+
   async function login() {
     const code = $id('pinCode').value.trim();
     if (!code) return;
+    resetSession();   // новий вхід (можливо, з іншим кодом) — не переносимо стан і права попереднього
     store.set(KEY_CODE, code);
     $id('pinGateStatus').className = 'ws-status'; $id('pinGateStatus').textContent = 'Перевіряю…';
     try { await api('/watches'); $id('pinCode').value = ''; await enter(); }
     catch (e) {
-      if (e.code === 'team_code') { store.del(KEY_CODE); gate('Введіть код доступу команди.', 'Невірний код доступу.'); }
-      else gate('Введіть код доступу команди.', e.message);
+      if (e.code === 'team_code') { store.del(KEY_CODE); gate('Введіть код доступу.', 'Невірний код доступу.'); }
+      else gate('Введіть код доступу.', e.message);
     }
   }
 
@@ -100,11 +103,14 @@
     const list = state.alerts[id];
     if (!list) return '<p class="note">Завантаження…</p>';
     if (!list.length) return '<p class="note">Поки нічого не знайдено. Наступна перевірка — завтра о 16:00 (Київ).</p>';
-    return '<ul class="pin-lots">' + list.map((a) => `<li><a href="${esc(a.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a>` +
+    const row = (a) => `<li data-alert="${a.id}"><a href="${esc(a.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a>` +
       `<span>${esc(a.location || '')} · ${a.platform === 'copart' ? 'Copart' : 'IAAI'}</span>` +
       `<span>📅 ${new Date(a.auction_at).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` +
       `${a.price ? ` · ставка ${money(a.price, a.currency)}` : ''}${a.buy_now ? ` · Buy Now ${money(a.buy_now, a.currency)}` : ''}</span>` +
-      `${a.sent_at ? '' : '<em>не надіслано</em>'}</li>`).join('') + '</ul>';
+      `<span class="lot-state">${a.sent_at ? `✓ надіслано в чат ${fmtStamp(a.sent_at)}${a.msg_id ? '' : ' (id повідомлення не збережено)'}` : '<em>в черзі на відправку</em>'}` +
+      `${state.admin ? ` <button type="button" class="linkbtn danger" data-del-alert="${a.id}">Видалити</button>` : ''}</span></li>`;
+    return '<ul class="pin-lots">' + list.map(row).join('') + '</ul>' +
+      (state.admin ? `<div class="pin-bulk"><button type="button" class="linkbtn danger" data-del-all="${id}">Видалити всі повідомлення цього пошуку</button></div>` : '');
   }
 
   function renderList() {
@@ -123,7 +129,7 @@
         <div class="pin-who">👤 <b>${esc(w.manager)}</b>${w.tg_username ? ` <span class="nick">@${esc(w.tg_username)}</span>` : ''} <span class="tgflag ${w.tg_linked ? 'ok' : 'warn'}">${w.tg_linked ? 'Telegram ✓' : 'без Telegram'}</span> · додано ${fmtStamp(w.created_at)}</div>
         ${w.note ? `<div class="pin-note">📝 ${esc(w.note)}</div>` : ''}
         <div class="pin-stat">${status}</div>
-        <div class="pin-actions"><button type="button" class="linkbtn" data-act="alerts">${open ? 'Сховати знайдені' : 'Показати знайдені'}</button><button type="button" class="linkbtn danger" data-act="del">Прибрати</button></div>
+        <div class="pin-actions"><button type="button" class="linkbtn" data-act="alerts">${open ? 'Сховати знайдені' : 'Показати знайдені'}</button>${state.admin ? '<button type="button" class="linkbtn danger" data-act="del">Прибрати пошук</button>' : ''}</div>
         ${open ? `<div class="pin-alerts">${alertsHtml(w.id)}</div>` : ''}
       </article>`;
     }).join('');
@@ -135,11 +141,13 @@
     try {
       const res = await api('/watches');
       state.watches = res.data || [];
+      state.admin = !!res.admin;
+      $id('pinListCard').classList.toggle('is-admin', state.admin);
       renderList();
       await Promise.all([...state.open].map(async (id) => { try { state.alerts[id] = (await api(`/watches/${id}/alerts`)).data; } catch (e) { /* ігноруємо */ } }));
       if (state.open.size) renderList();
     } catch (e) {
-      if (e.code === 'team_code') { store.del(KEY_CODE); stopTimer(); gate('Введіть код доступу команди.', 'Код доступу змінено або недійсний.'); }
+      if (e.code === 'team_code') { store.del(KEY_CODE); stopTimer(); resetSession(); gate('Введіть код доступу.', 'Код доступу змінено або недійсний.'); }
       else if (!silent) $id('pinList').innerHTML = `<p class="ws-status err">${esc(e.message)}</p>`;
     } finally { state.loading = false; }
   }
@@ -168,7 +176,7 @@
       await load();
       setTimeout(() => { if (!$id('pinView').hidden) load(true); }, 5000);   // підтягнути результат першої перевірки
     } catch (e) {
-      if (e.code === 'team_code') { store.del(KEY_CODE); gate('Введіть код доступу команди.', 'Код доступу недійсний.'); }
+      if (e.code === 'team_code') { store.del(KEY_CODE); gate('Введіть код доступу.', 'Код доступу недійсний.'); }
       else setStatus('err', e.message);
     } finally { $id('pinAdd').disabled = false; }
   }
@@ -207,7 +215,7 @@
   $id('pinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
   $id('pinAdd').addEventListener('click', add);
   $id('pinRefresh').addEventListener('click', () => load());
-  $id('pinLogout').addEventListener('click', () => { store.del(KEY_CODE); state.watches = []; enter(); });
+  $id('pinLogout').addEventListener('click', () => { store.del(KEY_CODE); resetSession(); $id('pinListCard').classList.remove('is-admin'); enter(); });
   $id('pinFilter').addEventListener('click', (ev) => { const b = ev.target.closest('[data-m]'); if (b) { state.filter = b.dataset.m; renderList(); } });
   $id('pinTgBtn').addEventListener('click', () => tgConnect(true));
   $id('pinManager').addEventListener('change', () => { store.set(KEY_MGR, $id('pinManager').value.trim()); $id('pinTgBtn').textContent = 'Підключити Telegram'; });
@@ -219,9 +227,30 @@
       renderList();
     } else if (b.dataset.act === 'del') {
       const w = state.watches.find((x) => x.id === id);
-      if (!window.confirm(`Прибрати пошук «${[w && w.make, w && w.model].filter(Boolean).join(' ') || 'без назви'}» менеджера ${w ? w.manager : ''}?`)) return;
-      try { await api(`/watches/${id}`, { method: 'DELETE' }); state.open.delete(id); await load(); } catch (e) { setStatus('err', e.message); }
+      const name = [w && w.make, w && w.model].filter(Boolean).join(' ') || 'без назви';
+      if (!window.confirm(`Прибрати пошук «${name}» менеджера ${w ? w.manager : ''}?`)) return;
+      const sent = w ? w.alerts_total - w.alerts_unsent : 0;
+      const withMsgs = sent > 0 && window.confirm(`Видалити також повідомлення про його лоти з групи Telegram (${sent} шт.)?\nOK — видалити, Скасувати — залишити в групі.`);
+      try { await api(`/watches/${id}${withMsgs ? '?messages=1' : ''}`, { method: 'DELETE' }); state.open.delete(id); await load(); } catch (e) { setStatus('err', e.message); }
     }
+  });
+
+  // Адміністратор: видалити один лот або всі лоти пошуку (повідомлення з групи + зі списку)
+  $id('pinList').addEventListener('click', async (ev) => {
+    const one = ev.target.closest('[data-del-alert]'), all = ev.target.closest('[data-del-all]');
+    if (!one && !all) return;
+    const card = ev.target.closest('.pin'); const wid = Number(card.dataset.id);
+    try {
+      if (one) {
+        if (!window.confirm('Видалити це повідомлення з групи Telegram та зі списку?')) return;
+        const r = await api(`/alerts/${one.dataset.delAlert}`, { method: 'DELETE' });
+        if (r.had_message && !r.tg_deleted) window.alert('Зі списку прибрано, але Telegram не дозволив видалити повідомлення в групі (наприклад, воно старше 48 годин). Видаліть його вручну.');
+      } else {
+        if (!window.confirm('Видалити з групи Telegram і зі списку всі повідомлення цього пошуку?')) return;
+        let r; do { r = await api(`/watches/${wid}/alerts`, { method: 'DELETE' }); } while (r.remaining > 0 && r.deleted > 0);
+      }
+      state.alerts[wid] = (await api(`/watches/${wid}/alerts`)).data; await load();
+    } catch (e) { setStatus('err', e.message); }
   });
 
   // Сторінку відкрито одразу на вкладці «Пошуки»: чекаємо завершення завантаження (адреса сервісу може підвантажуватись із локального файлу)

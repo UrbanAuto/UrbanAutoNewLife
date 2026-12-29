@@ -39,14 +39,23 @@ const json = (body, status, cors) =>
 
 const fail = (status, code, message, cors) => json({ ok: false, error: code, message }, status, cors);
 
-function teamOk(request, env) {
-  const code = request.headers.get('X-Team-Code') || '';
-  const want = String(env.TEAM_CODE || '');
+function safeEq(code, want) {
+  code = String(code || ''); want = String(want || '');
   if (!want || code.length !== want.length) return false;
   let diff = 0;
   for (let i = 0; i < want.length; i++) diff |= code.charCodeAt(i) ^ want.charCodeAt(i);
   return diff === 0;
 }
+/** 'admin' (код адміністратора — бачить усе й може видаляти), 'team' (код менеджерів — перегляд і додавання пошуків) або null */
+function accessLevel(request, env) {
+  const code = request.headers.get('X-Team-Code') || '';
+  if (safeEq(code, env.ADMIN_CODE)) return 'admin';
+  if (safeEq(code, env.TEAM_CODE)) return 'team';
+  return null;
+}
+const teamOk = (request, env) => accessLevel(request, env) !== null;
+const adminOk = (request, env) => accessLevel(request, env) === 'admin';
+const MAX_WATCHES_PER_MANAGER = 30, MAX_WATCHES_TOTAL = 200;   // захист від зловживань простим кодом менеджерів
 
 /* ---------- Apibara ---------- */
 async function apibara(env, path, params = {}) {
@@ -212,21 +221,44 @@ export function validateWatch(b) {
 }
 
 const WATCH_SELECT = `SELECT w.*,
-  (SELECT COUNT(*) FROM alerts a WHERE a.watch_id = w.id) AS alerts_total,
-  (SELECT COUNT(*) FROM alerts a WHERE a.watch_id = w.id AND a.sent_at IS NULL) AS alerts_unsent,
+  (SELECT COUNT(*) FROM alerts a WHERE a.watch_id = w.id AND a.deleted_at IS NULL) AS alerts_total,
+  (SELECT COUNT(*) FROM alerts a WHERE a.watch_id = w.id AND a.sent_at IS NULL AND a.deleted_at IS NULL) AS alerts_unsent,
   (SELECT MAX(found_at) FROM alerts a WHERE a.watch_id = w.id) AS last_alert_at,
   (SELECT 1 FROM managers m WHERE m.name = w.manager AND m.chat_id IS NOT NULL) AS tg_linked
   FROM watches w`;
 
+/** Видаляє з чату Telegram повідомлення про лоти (не більше limit за раз — ліміт підзапитів воркера) і позначає лоти видаленими */
+async function deleteAlertMessages(env, alertRows, limit = 40) {
+  let tgDeleted = 0, done = 0;
+  for (const a of alertRows.slice(0, limit)) {
+    if (a.msg_id && a.msg_chat && (await tgDelete(env, a.msg_chat, a.msg_id))) tgDeleted++;
+    await env.DB.prepare("UPDATE alerts SET deleted_at = datetime('now') WHERE id = ?").bind(a.id).run();
+    done++;
+  }
+  return { done, tgDeleted };
+}
+
 async function handleWatches(request, env, cors, path, ctx) {
-  if (!teamOk(request, env)) return fail(401, 'team_code', 'Невірний або відсутній код доступу команди.', cors);
+  const level = accessLevel(request, env);
+  if (!level) return fail(401, 'team_code', 'Невірний або відсутній код доступу.', cors);
+  const admin = level === 'admin';
   const method = request.method;
   const m = path.match(/^\/watches\/(\d+)(?:\/(alerts))?$/);
+  const am = path.match(/^\/alerts\/(\d+)$/);
+  const needAdmin = () => fail(403, 'admin_only', 'Це може лише адміністратор (код адміністратора).', cors);
+
+  if (am && method === 'DELETE') {   // видалити один лот: повідомлення з чату + зі списку
+    if (!admin) return needAdmin();
+    const a = await env.DB.prepare('SELECT * FROM alerts WHERE id = ? AND deleted_at IS NULL').bind(Number(am[1])).first();
+    if (!a) return fail(404, 'not_found', 'Лот не знайдено.', cors);
+    const r = await deleteAlertMessages(env, [a]);
+    return json({ ok: true, tg_deleted: r.tgDeleted === 1, had_message: !!a.msg_id }, 200, cors);
+  }
 
   if (path === '/watches' && method === 'GET') {
     const all = new URL(request.url).searchParams.get('all') === '1';
     const { results } = await env.DB.prepare(`${WATCH_SELECT} ${all ? '' : 'WHERE w.active = 1'} ORDER BY w.active DESC, w.created_at DESC LIMIT 300`).all();
-    return json({ ok: true, data: results.map((r) => ({ ...r, tg_linked: !!r.tg_linked })) }, 200, cors);
+    return json({ ok: true, admin, data: results.map((r) => ({ ...r, tg_linked: !!r.tg_linked })) }, 200, cors);
   }
   if (path === '/watches' && method === 'POST') {
     let body; try { body = await request.json(); } catch { return fail(400, 'bad_json', 'Очікується JSON.', cors); }
@@ -237,21 +269,39 @@ async function handleWatches(request, env, cors, path, ctx) {
       AND IFNULL(year_from,0) = ? AND IFNULL(year_to,0) = ? AND IFNULL(price_max,0) = ?`)
       .bind(w.manager, w.platform, w.make || '', w.model || '', w.query || '', w.year_from || 0, w.year_to || 0, w.price_max || 0).first();
     if (dup) return fail(409, 'duplicate', 'Такий пошук у цього менеджера вже є.', cors);
+    const cnt = await env.DB.prepare('SELECT COUNT(*) AS total, SUM(manager = ?) AS mine FROM watches WHERE active = 1').bind(w.manager).first();
+    if (cnt.total >= MAX_WATCHES_TOTAL || (cnt.mine || 0) >= MAX_WATCHES_PER_MANAGER) return fail(429, 'limit', `Забагато закріплених пошуків (до ${MAX_WATCHES_PER_MANAGER} на менеджера). Приберіть зайві.`, cors);
     await env.DB.prepare('INSERT OR IGNORE INTO managers (name) VALUES (?)').bind(w.manager).run();
     const r = await env.DB.prepare(`INSERT INTO watches (manager, tg_username, platform, make, model, query, year_from, year_to, price_max, note)
       VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(w.manager, w.tg_username, w.platform, w.make, w.model, w.query, w.year_from, w.year_to, w.price_max, w.note).run();
     const row = await env.DB.prepare(`${WATCH_SELECT} WHERE w.id = ?`).bind(r.meta.last_row_id).first();
-    // Перша перевірка одразу після створення (1 запит до Apibara) — далі пошук перевіряється раз на день
-    if (ctx) ctx.waitUntil(checkWatchSafe(env, row, new Date()));
+    // Перша перевірка одразу після створення (1 запит до Apibara) — далі пошук перевіряється раз на день.
+    // На безкоштовному тарифі кожен запуск має 10 мс процесорного часу й 50 підзапитів, тому перевірка йде в окремому запуску (SELF)
+    if (ctx) ctx.waitUntil(env.SELF ? selfCall(env, `/internal/check?id=${row.id}`).catch(() => null) : checkWatchSafe(env, row, new Date()));
     return json({ ok: true, data: { ...row, tg_linked: !!row.tg_linked } }, 201, cors);
   }
-  if (m && method === 'DELETE' && !m[2]) {
-    const r = await env.DB.prepare('UPDATE watches SET active = 0 WHERE id = ? AND active = 1').bind(Number(m[1])).run();
-    return r.meta.changes ? json({ ok: true }, 200, cors) : fail(404, 'not_found', 'Пошук не знайдено.', cors);
+  if (m && method === 'DELETE' && !m[2]) {   // прибрати пошук (лише адміністратор); ?messages=1 — і його повідомлення з чату
+    if (!admin) return needAdmin();
+    const wid = Number(m[1]);
+    let del = null;
+    if (new URL(request.url).searchParams.get('messages') === '1') {
+      const { results } = await env.DB.prepare('SELECT * FROM alerts WHERE watch_id = ? AND deleted_at IS NULL ORDER BY id LIMIT 40').bind(wid).all();
+      del = await deleteAlertMessages(env, results);
+    }
+    const r = await env.DB.prepare('UPDATE watches SET active = 0 WHERE id = ? AND active = 1').bind(wid).run();
+    return r.meta.changes ? json({ ok: true, messages_deleted: del ? del.tgDeleted : 0 }, 200, cors) : fail(404, 'not_found', 'Пошук не знайдено.', cors);
+  }
+  if (m && m[2] === 'alerts' && method === 'DELETE') {   // прибрати всі лоти пошуку з чату й зі списку (до 40 за раз)
+    if (!admin) return needAdmin();
+    const wid = Number(m[1]);
+    const { results } = await env.DB.prepare('SELECT * FROM alerts WHERE watch_id = ? AND deleted_at IS NULL ORDER BY id LIMIT 40').bind(wid).all();
+    const r = await deleteAlertMessages(env, results);
+    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM alerts WHERE watch_id = ? AND deleted_at IS NULL').bind(wid).first();
+    return json({ ok: true, deleted: r.done, tg_deleted: r.tgDeleted, remaining: left.n }, 200, cors);
   }
   if (m && m[2] === 'alerts' && method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT * FROM alerts WHERE watch_id = ? ORDER BY auction_at DESC LIMIT 30').bind(Number(m[1])).all();
-    return json({ ok: true, data: results }, 200, cors);
+    const { results } = await env.DB.prepare('SELECT * FROM alerts WHERE watch_id = ? AND deleted_at IS NULL ORDER BY auction_at DESC LIMIT 30').bind(Number(m[1])).all();
+    return json({ ok: true, admin, data: results }, 200, cors);
   }
   return fail(404, 'not_found', 'Невідомий маршрут.', cors);
 }
@@ -259,13 +309,27 @@ async function handleWatches(request, env, cors, path, ctx) {
 /* ---------- Telegram ---------- */
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+/** Надсилає повідомлення. Повертає { ok, message_id } (message_id потрібен, щоб згодом видалити повідомлення з чату) */
 async function tgSend(env, chatId, text) {
-  if (!env.TELEGRAM_BOT_TOKEN || !chatId) return false;
+  if (!env.TELEGRAM_BOT_TOKEN || !chatId) return { ok: false };
   const res = await fetch(`${env.TELEGRAM_API_BASE || DEFAULT_TG}/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true }),
   });
-  return res.ok;
+  let body = null;
+  try { body = await res.json(); } catch (e) { /* не JSON */ }
+  return { ok: res.ok, message_id: body && body.result ? body.result.message_id : null };
+}
+
+/** Видаляє повідомлення бота з чату. Повертає true, якщо Telegram видалив */
+async function tgDelete(env, chatId, messageId) {
+  if (!env.TELEGRAM_BOT_TOKEN || !chatId || !messageId) return false;
+  try {
+    const res = await fetch(`${env.TELEGRAM_API_BASE || DEFAULT_TG}/bot${env.TELEGRAM_BOT_TOKEN}/deleteMessage`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, message_id: messageId }),
+    });
+    return res.ok;
+  } catch (e) { return false; }
 }
 
 async function handleManagerLink(request, env, cors) {
@@ -325,32 +389,18 @@ const money = (n, cur) => (n ? (cur === 'CAD' ? 'C$' : '$') + Number(n).toLocale
 
 function parseCalc(raw) { if (!raw) return null; try { return typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return null; } }
 
-export function buildDigest(w, alerts, viaGroup) {
+/** Повідомлення про один лот: зверху ім'я й нік менеджера (його відмічають), далі лот і, якщо є Buy Now, сума «під ключ» */
+export function buildLotMessage(w, a, viaGroup) {
   const nick = w.tg_username ? ` @${esc(w.tg_username)}` : '';
-  const lines = [`🔔 <b>Знайдено авто для пошуку</b>`, viaGroup ? `👤 Менеджер: <b>${esc(w.manager)}</b>${nick}` : null, `🔎 ${esc(watchTitle(w))}`, w.note ? `📝 ${esc(w.note)}` : null, ''].filter((x) => x !== null);
-  for (const a of alerts) {
-    const price = [a.price ? `ставка ${money(a.price, a.currency)}` : null, a.buy_now ? `Buy Now ${money(a.buy_now, a.currency)}` : null].filter(Boolean).join(' · ');
-    lines.push(`🚗 <b>${esc(a.title)}</b>`, `📍 ${esc(a.location)} · ${a.platform === 'copart' ? 'Copart' : 'IAAI'}`, `📅 Торги: ${fmtKyiv(a.auction_at)} (Київ)`);
-    if (price) lines.push(`💵 ${price}`);
-    const c = parseCalc(a.calc);
-    if (c && c.ok) {
-      lines.push(`🧮 Під ключ за Buy Now${c.kind === 'ca' ? ' (Канада)' : ''}: <b>≈ ${money(c.total)}</b>`);   // лише фінальна сума, без розписування
-    } else if (c && c.reason) lines.push(`🧮 Під ключ за Buy Now: не пораховано (${esc(c.reason)})`);
-    if (a.url) lines.push(`🔗 ${esc(a.url)}`);
-    lines.push('');
-  }
-  return lines.join('\n').trim();
-}
-
-/** Ділить сповіщення на повідомлення до ~3500 символів (ліміт Telegram — 4096) */
-export function digestMessages(w, alerts, viaGroup, limit = 3500) {
-  const groups = [];
-  let cur = [];
-  for (const a of alerts) {
-    if (cur.length && buildDigest(w, [...cur, a], viaGroup).length > limit) { groups.push(cur); cur = [a]; } else cur.push(a);
-  }
-  if (cur.length) groups.push(cur);
-  return groups.map((items) => ({ ids: items.map((i) => i.id), text: buildDigest(w, items, viaGroup) }));
+  const price = [a.price ? `ставка ${money(a.price, a.currency)}` : null, a.buy_now ? `Buy Now ${money(a.buy_now, a.currency)}` : null].filter(Boolean).join(' · ');
+  const lines = [`🔔 <b>Нове авто для пошуку</b>`, viaGroup ? `👤 Менеджер: <b>${esc(w.manager)}</b>${nick}` : null, `🔎 ${esc(watchTitle(w))}`, w.note ? `📝 ${esc(w.note)}` : null, '',
+    `🚗 <b>${esc(a.title)}</b>`, `📍 ${esc(a.location)} · ${a.platform === 'copart' ? 'Copart' : 'IAAI'}`, `📅 Торги: ${fmtKyiv(a.auction_at)} (Київ)`].filter((x) => x !== null);
+  if (price) lines.push(`💵 ${price}`);
+  const c = parseCalc(a.calc);
+  if (c && c.ok) lines.push(`🧮 Під ключ за Buy Now${c.kind === 'ca' ? ' (Канада)' : ''}: <b>≈ ${money(c.total)}</b>`);   // лише фінальна сума, без розписування
+  else if (c && c.reason) lines.push(`🧮 Під ключ за Buy Now: не пораховано (${esc(c.reason)})`);
+  if (a.url) lines.push(`🔗 ${esc(a.url)}`);
+  return lines.join('\n');
 }
 
 async function checkWatch(env, w, now) {
@@ -376,16 +426,19 @@ async function checkWatch(env, w, now) {
   }
   await env.DB.prepare("UPDATE watches SET last_checked_at = datetime('now'), last_found = ?, last_error = NULL WHERE id = ?").bind(found, w.id).run();
 
-  const { results: pending } = await env.DB.prepare('SELECT * FROM alerts WHERE watch_id = ? AND sent_at IS NULL ORDER BY auction_at LIMIT 30').bind(w.id).all();
+  // Один лот = одне повідомлення (з відміткою менеджера). За один запуск — не більше MAX_LOTS_PER_RUN (за замовчуванням 10), решта піде наступного разу
+  const maxLots = Math.max(1, Math.min(30, Number(env.MAX_LOTS_PER_RUN) || 10));
+  const { results: pending } = await env.DB.prepare('SELECT * FROM alerts WHERE watch_id = ? AND sent_at IS NULL AND deleted_at IS NULL ORDER BY auction_at LIMIT ?').bind(w.id, maxLots + 1).all();
   if (!pending.length) return { found, sent: 0 };
   const mgr = await env.DB.prepare('SELECT chat_id FROM managers WHERE name = ?').bind(w.manager).first();
   const chat = (mgr && mgr.chat_id) || env.TELEGRAM_GROUP_ID || '';
   if (!chat || !env.TELEGRAM_BOT_TOKEN) return { found, sent: 0, unsent: pending.length };
   let sent = 0;
-  for (const m of digestMessages(w, pending, !(mgr && mgr.chat_id))) {
-    if (!(await tgSend(env, chat, m.text))) break;   // не вдалося — решта лишається непоміченою й піде при наступній перевірці
-    await env.DB.prepare(`UPDATE alerts SET sent_at = datetime('now') WHERE id IN (${m.ids.map(() => '?').join(',')})`).bind(...m.ids).run();
-    sent += m.ids.length;
+  for (const a of pending.slice(0, maxLots)) {
+    const r = await tgSend(env, chat, buildLotMessage(w, a, !(mgr && mgr.chat_id)));
+    if (!r.ok) break;   // не вдалося — лот лишається непоміченим і піде при наступній перевірці
+    await env.DB.prepare("UPDATE alerts SET sent_at = datetime('now'), msg_chat = ?, msg_id = ? WHERE id = ?").bind(String(chat), r.message_id, a.id).run();
+    sent++;
   }
   return { found, sent, unsent: pending.length - sent };
 }
@@ -397,6 +450,41 @@ async function checkWatchSafe(env, w, now) {
     await env.DB.prepare("UPDATE watches SET last_checked_at = datetime('now'), last_error = ? WHERE id = ?").bind(String(e.message || e).slice(0, 200), w.id).run();
     return { id: w.id, error: e.code || 'error' };
   }
+}
+
+/* Безкоштовний тариф Workers: 10 мс CPU і 50 підзапитів на один запуск. Тому щоденна перевірка йде «ланцюжком»:
+ * /internal/run?offset=N бере 3 пошуки, кожен перевіряє окремим запуском через сервісний зв'язок SELF (/internal/check?id=…),
+ * після чого запускає наступну трійку. Без SELF (локальна розробка) перевірка виконується послідовно в одному запуску. */
+const BATCH = 3;
+async function selfCall(env, path) {
+  return env.SELF.fetch(`https://self.internal${path}`, { method: 'POST', headers: { 'X-Internal-Token': String(env.ADMIN_CODE || '') } });
+}
+
+async function runBatch(env, offset) {
+  const { results } = await env.DB.prepare('SELECT id FROM watches WHERE active = 1 ORDER BY id LIMIT ? OFFSET ?').bind(BATCH, offset).all();
+  if (!results.length) return;
+  const out = await Promise.all(results.map((r) => selfCall(env, `/internal/check?id=${r.id}`).then((x) => x.json()).catch(() => ({ error: 'self' }))));
+  if (out.some((o) => o.error === 'api_quota' || o.error === 'api_auth')) return;   // немає сенсу продовжувати
+  if (results.length === BATCH) await selfCall(env, `/internal/run?offset=${offset + BATCH}`);
+}
+
+async function handleInternal(request, env, ctx, url, path) {
+  if (request.method !== 'POST' || !safeEq(request.headers.get('X-Internal-Token'), env.ADMIN_CODE)) return new Response('forbidden', { status: 403 });
+  if (path === '/internal/check') {
+    const w = await env.DB.prepare('SELECT * FROM watches WHERE id = ? AND active = 1').bind(Number(url.searchParams.get('id'))).first();
+    return new Response(JSON.stringify(w ? await checkWatchSafe(env, w, new Date()) : { error: 'not_found' }), { headers: { 'content-type': 'application/json' } });
+  }
+  if (path === '/internal/run') {   // відповідаємо одразу, роботу виконуємо у фоні (власний запуск зі своїми лімітами)
+    ctx.waitUntil(runBatch(env, Math.max(0, Number(url.searchParams.get('offset')) || 0)));
+    return new Response(null, { status: 202 });
+  }
+  return new Response('not found', { status: 404 });
+}
+
+/** Запускає перевірку всіх пошуків: ланцюжком (SELF) або, якщо SELF немає, послідовно в одному запуску */
+export async function startRun(env) {
+  if (env.SELF) { await selfCall(env, '/internal/run?offset=0'); return { queued: true, data: [] }; }
+  return { queued: false, data: await runWatches(env) };
 }
 
 export async function runWatches(env, now = new Date()) {
@@ -430,7 +518,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/tg/webhook' && request.method === 'POST') return handleTgWebhook(request, env);
-    if (path === '/health') return json({ ok: true, key: !!env.APIBARA_KEY, team_code: !!env.TEAM_CODE, telegram: !!env.TELEGRAM_BOT_TOKEN, db: !!env.DB,
+    if (path === '/health') return json({ ok: true, key: !!env.APIBARA_KEY, team_code: !!env.TEAM_CODE, admin_code: !!env.ADMIN_CODE, self: !!env.SELF, telegram: !!env.TELEGRAM_BOT_TOKEN, db: !!env.DB,
       // tg_dm — чи можна підключати особисті чати менеджерів (потрібен вебхук бота); tg_chat — чи задано спільний чат для сповіщень
       tg_dm: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_USERNAME && env.WEBHOOK_SECRET), tg_chat: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_GROUP_ID) }, 200, cors);
 
@@ -439,16 +527,18 @@ export default {
       return handleLot(request, env, cors, ctx);
     }
     if (path === '/managers/link' && request.method === 'POST') return handleManagerLink(request, env, cors);
-    if (path === '/watches' || path.startsWith('/watches/')) return handleWatches(request, env, cors, path, ctx);
-    if (path === '/run' && request.method === 'POST') {   // ручний запуск перевірки (лише з кодом команди)
-      if (!teamOk(request, env)) return fail(401, 'team_code', 'Невірний або відсутній код доступу команди.', cors);
-      return json({ ok: true, data: await runWatches(env) }, 200, cors);
+    if (path === '/watches' || path.startsWith('/watches/') || path.startsWith('/alerts/')) return handleWatches(request, env, cors, path, ctx);
+    if (path === '/run' && request.method === 'POST') {   // ручний запуск перевірки (лише адміністратор)
+      if (!adminOk(request, env)) return fail(401, 'admin_only', 'Потрібен код адміністратора.', cors);
+      const r = await startRun(env);
+      return json({ ok: true, queued: r.queued, data: r.data }, 200, cors);
     }
+    if (path.startsWith('/internal/')) return handleInternal(request, env, ctx, url, path);
     return fail(404, 'not_found', 'Невідомий маршрут.', cors);
   },
 
   async scheduled(event, env, ctx) {
     if (!shouldRunNow(event.scheduledTime, env)) return;   // «зайвий» запуск cron (інша година за Києвом) — нічого не робимо
-    ctx.waitUntil(runWatches(env));
+    ctx.waitUntil(startRun(env));
   },
 };

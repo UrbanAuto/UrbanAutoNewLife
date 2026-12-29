@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { digestMessages, kyivHour, shouldRunNow, mapFuel, engineLiters, normalizeVehicle, summarizeHistory, validateWatch, watchSearchParams, buildDigest } from '../src/index.js';
+import { kyivHour, shouldRunNow, mapFuel, engineLiters, normalizeVehicle, summarizeHistory, validateWatch, watchSearchParams, buildLotMessage } from '../src/index.js';
 
 let n = 0; const t = (name, fn) => { try { fn(); n++; } catch (e) { console.log('FAIL', name, '\n  ', e.message); process.exitCode = 1; } };
 
@@ -72,44 +72,11 @@ t('watchSearchParams', () => {
   assert.equal(p.auction_date_from, '2026-12-29'); assert.equal(p.auction_date_to, undefined); assert.equal(p.platform, 'iaai'); assert.equal(p.lot_sub_status, 'Open'); assert.equal(p.s, undefined);
   assert.equal(p.per_page, 20); assert.equal(p.year_from, 2018); assert.equal(p.price_max, 15000); assert.ok(!('auction_date_to' in p));
 });
-t('buildDigest escapes HTML and formats', () => {
-  const txt = buildDigest({ manager: 'Іван <b>', make: 'BMW', model: 'X5', year_from: 2018, year_to: 2022, price_max: 15000, platform: '', note: 'a&b' },
-    [{ title: '2019 BMW X5 <XDRIVE>', location: 'Miami (FL)', platform: 'copart', auction_at: '2026-12-30T14:30:00+00:00', price: 5700, buy_now: 9000, url: 'https://www.copart.com/lot/1' }], true);
-  assert.ok(txt.includes('Іван &lt;b&gt;')); assert.ok(txt.includes('&lt;XDRIVE&gt;')); assert.ok(txt.includes('a&amp;b')); assert.ok(txt.includes('$5 700')); assert.ok(txt.includes('Buy Now $9 000'));
-  assert.ok(txt.includes('30.12.2026')); assert.ok(txt.includes('16:30')); assert.ok(txt.includes('BMW X5 · 2018–2022 · до $15000'));
-  assert.ok(!buildDigest({ manager: 'A', make: 'X' }, [], false).includes('Менеджер'));
-});
-t('digestMessages splits long digests under the Telegram limit', () => {
-  const alerts = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, title: 'X'.repeat(180) + i, location: 'Miami (FL)', platform: 'copart', auction_at: '2026-12-30T14:30:00+00:00', price: 100, buy_now: 200, url: 'https://www.copart.com/lot/' + 'y'.repeat(120) }));
-  const w = { manager: 'A', make: 'BMW' };
-  const msgs = digestMessages(w, alerts, true, 1500);
-  assert.ok(msgs.length > 1); assert.ok(msgs.every((m) => m.text.length <= 1500 + 300));
-  assert.deepEqual(msgs.flatMap((m) => m.ids), alerts.map((a) => a.id));                       // жоден лот не втрачено й не задубльовано
-  assert.equal(digestMessages(w, alerts.slice(0, 2), true).length, 1); assert.deepEqual(digestMessages(w, [], true), []);
-  assert.ok(digestMessages(w, alerts, true, 3500).every((m) => m.text.length < 4096));
-});
-t('buildDigest: Buy Now → лише фінальна сума «під ключ» (без розписування), нік менеджера', () => {
-  const calc = JSON.stringify({ ok: true, kind: 'ua', total: 9874, parts: [['лот', 2950], ['збір', 535]], notes: ['майданчик приблизно: Orlando'], site: 'Orlando' });
-  const txt = buildDigest({ manager: 'Іван', tg_username: 'ivan_nick', make: 'VW' }, [
-    { title: '2021 VW ATLAS', location: 'Orlando-North (FL)', platform: 'iaai', auction_at: '2026-12-30T14:30:00+00:00', price: 25, buy_now: 2950, currency: 'USD', url: 'u', calc },
-    { title: '2018 BMW X5', location: 'Miami (FL)', platform: 'copart', auction_at: '2026-12-30T14:30:00+00:00', price: 5700, buy_now: null, currency: 'USD', url: 'u2', calc: null },
-    { title: '2019 KIA', location: 'X (NY)', platform: 'copart', auction_at: '2026-12-30T14:30:00+00:00', price: null, buy_now: 3000, currency: 'USD', url: 'u3', calc: JSON.stringify({ ok: false, reason: 'локації немає в таблиці логістики' }) }], true);
-  assert.ok(txt.includes('Менеджер: <b>Іван</b> @ivan_nick'));
-  assert.ok(txt.includes('🧮 Під ключ за Buy Now: <b>≈ $9 874</b>'));
-  assert.ok(!txt.includes('збір') && !txt.includes('логістика') && !txt.includes('майданчик приблизно'));   // без розписування
-  assert.equal((txt.match(/🧮/g) || []).length, 2);                                                         // лот без Buy Now — без розрахунку
-  assert.ok(txt.includes('не пораховано (локації немає в таблиці логістики)'));
-  assert.ok(!buildDigest({ manager: 'A', make: 'X' }, [], true).includes('@'));
-});
 t('validateWatch: нік у Telegram', () => {
   assert.equal(validateWatch({ manager: 'a', make: 'BMW', tg_username: '@Ivan_Manager' }).watch.tg_username, 'Ivan_Manager');
   assert.equal(validateWatch({ manager: 'a', make: 'BMW', tg_username: 'ivan_manager' }).watch.tg_username, 'ivan_manager');
   assert.equal(validateWatch({ manager: 'a', make: 'BMW' }).watch.tg_username, null);
   for (const bad of ['ab', 'with space', 'кирилиця_нік', 'x'.repeat(33), 'a-b-c-d']) assert.ok(validateWatch({ manager: 'a', make: 'BMW', tg_username: bad }).error, bad);
-});
-t('buildDigest shows C$ for Canadian lots', () => {
-  const txt = buildDigest({ manager: 'A', make: 'MITSUBISHI' }, [{ title: '2012 MITSUBISHI I MIEV', location: 'Cookstown (ON)', platform: 'copart', auction_at: '2026-12-30T18:00:00+00:00', price: 200, buy_now: 1400, currency: 'CAD', url: 'u' }], false);
-  assert.ok(txt.includes('ставка C$200') && txt.includes('Buy Now C$1 400') && !txt.includes(' $200'));
 });
 t('kyivHour / shouldRunNow: 16:00 за Києвом і взимку, і влітку', () => {
   assert.equal(kyivHour(new Date('2026-12-30T14:00:00Z')), 16);   // зима, UTC+2
@@ -126,5 +93,24 @@ t('kyivHour / shouldRunNow: 16:00 за Києвом і взимку, і вліт
     const runs = [`${day}T13:00:00Z`, `${day}T14:00:00Z`].filter((t) => shouldRunNow(t, env)).length;
     assert.equal(runs, 1, day);
   }
+});
+t('buildLotMessage: кожен лот — окреме повідомлення з ніком менеджера', () => {
+  const w = { manager: 'Іван <b>', tg_username: 'ivan_nick', make: 'VW', model: 'ATLAS', year_from: 2021, year_to: 2021, price_max: 15000, platform: 'iaai', note: 'a&b' };
+  const calc = JSON.stringify({ ok: true, kind: 'ua', total: 9874, parts: [['лот', 2950], ['збір', 535]], notes: ['майданчик приблизно: Orlando'] });
+  const a = { title: '2021 VW <ATLAS>', location: 'Orlando-North (FL)', platform: 'iaai', auction_at: '2026-12-30T14:30:00+00:00', price: 25, buy_now: 2950, currency: 'USD', url: 'https://www.iaai.com/x', calc };
+  const txt = buildLotMessage(w, a, true);
+  assert.ok(txt.startsWith('🔔 <b>Нове авто для пошуку</b>\n👤 Менеджер: <b>Іван &lt;b&gt;</b> @ivan_nick\n🔎 VW ATLAS · 2021–2021 · до $15000 · IAAI'));   // згадка менеджера одразу під заголовком
+  assert.ok(txt.includes('📝 a&amp;b') && txt.includes('&lt;ATLAS&gt;') && !txt.includes('<ATLAS>'));
+  assert.ok(txt.includes('30.12.2026') && txt.includes('16:30') && txt.includes('ставка $25 · Buy Now $2 950'));
+  assert.ok(txt.includes('🧮 Під ключ за Buy Now: <b>≈ $9 874</b>'));
+  assert.ok(!txt.includes('збір') && !txt.includes('логістика') && !txt.includes('майданчик приблизно'));   // без розписування
+  assert.equal((txt.match(/🚗/g) || []).length, 1);                                                          // лише один лот у повідомленні
+  assert.ok(txt.length < 1200);
+  const noBn = buildLotMessage({ manager: 'A', tg_username: 'abcde', make: 'X' }, { ...a, buy_now: null, calc: null, currency: 'CAD' }, true);
+  assert.ok(!noBn.includes('🧮') && noBn.includes('ставка C$25'));                                           // без Buy Now — без розрахунку; CAD → C$
+  const fail = buildLotMessage(w, { ...a, calc: JSON.stringify({ ok: false, reason: 'локації немає в таблиці логістики' }) }, true);
+  assert.ok(fail.includes('не пораховано (локації немає в таблиці логістики)'));
+  const dm = buildLotMessage(w, a, false); assert.ok(!dm.includes('Менеджер') && !dm.includes('@ivan_nick'));   // особисте повідомлення — без рядка про менеджера
+  assert.ok(buildLotMessage({ manager: 'A', make: 'X' }, a, true).includes('Менеджер: <b>A</b>') && !buildLotMessage({ manager: 'A', make: 'X' }, a, true).includes('@'));
 });
 console.log(process.exitCode ? 'SOME FAILED' : `UNIT OK (${n} tests)`);
