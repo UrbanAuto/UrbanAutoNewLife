@@ -1,0 +1,26 @@
+name = "urban-auto-lots"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Година щоденної перевірки за Києвом
+CHECK_HOUR_KYIV = "16"
+# Сайти, яким дозволено звертатися до воркера (через кому)
+ALLOWED_ORIGINS = "https://urbanauto.github.io"
+# Ім'я бота без @ (для кнопки «Підключити Telegram»); можна лишити порожнім
+TELEGRAM_BOT_USERNAME = ""
+# Запасний чат (група), куди йдуть сповіщення менеджерів, які ще не підключили Telegram. Порожньо = не надсилати
+TELEGRAM_GROUP_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "urban-auto-lots"
+database_id = "6dc57a96-741a-45a7-83a9-4e46717ff995"
+
+[triggers]
+# Перевірка закріплених пошуків раз на день о 16:00 за Києвом. Cron задається в UTC, тому запуск о 13:00 і 14:00 UTC,
+# а сам воркер виконує перевірку лише тоді, коли в Києві 16:00 (взимку 14:00 UTC, влітку 13:00 UTC)
+crons = ["0 13 * * *", "0 14 * * *"]
+
+# Секрети (npx wrangler secret put <ІМ'Я>):
+#   APIBARA_KEY, TEAM_CODE, TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET

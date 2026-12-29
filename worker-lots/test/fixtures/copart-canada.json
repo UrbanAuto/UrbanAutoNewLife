@@ -1,0 +1,194 @@
+{
+ "ok": true,
+ "data": {
+  "slug_vin": "2012-mitsubishi-i-miev-es-JA3215H17CU602714",
+  "vin": "JA3215H17CU602714",
+  "platform": "copart",
+  "platform_id": 1,
+  "lot_number": "59976726",
+  "source_detail_id": null,
+  "ad": "2026-12-30T18:00:00+00:00",
+  "title": "2012 MITSUBISHI I MIEV ES",
+  "year": 2012,
+  "make": "MITSUBISHI",
+  "model": "I MIEV",
+  "series": {
+   "key": "IMIEV",
+   "name": "i-MiEV"
+  },
+  "generation": {
+   "id": 2995,
+   "name": "Only gen",
+   "generation": "Only gen",
+   "make": "Mitsubishi",
+   "model": "i-MiEV",
+   "series": "i-MiEV",
+   "series_key": "IMIEV",
+   "year_from": 2009,
+   "year_to": 2021,
+   "label": "Only gen (2009–2021)"
+  },
+  "type": "SEDAN",
+  "subLot": false,
+  "auction": {
+   "state": "open",
+   "phase": "scheduled",
+   "phase_label": "Scheduled",
+   "result_confirmed": false,
+   "completion_source": null,
+   "is_bidding_now": null,
+   "live_window_expires_at": "2026-12-30T21:00:00+00:00",
+   "formatted": "Dec 30, 2026 20:00",
+   "full_date": "2026-12-30T18:00:00+00:00",
+   "diff_minutes": 1191,
+   "ad": "2026-12-30T18:00:00+00:00",
+   "countdown": {
+    "days": 0,
+    "hours": 19,
+    "minutes": 51
+   },
+   "is_timed": false,
+   "is_buy_now": true,
+   "auction_at": "2026-12-30T18:00:00+00:00",
+   "auction_date_pending": false,
+   "is_upcoming": false,
+   "timed_end_at": null,
+   "last_sold_day": null,
+   "last_sold_at": null,
+   "last_sold_status": null,
+   "outcome_status": null,
+   "auction_ended_at": null,
+   "outcome_observed_at": null,
+   "lot_removed": false,
+   "sold_buy_now": false,
+   "sold_timed": false
+  },
+  "pricing": {
+   "current_bid_usd": 200,
+   "current_bid_at": null,
+   "current_bid2_usd": 200,
+   "buy_now_usd": 1400,
+   "estimated_retail_value_usd": null,
+   "sale_price_usd": null,
+   "last_sold_price_usd": null,
+   "reserve_price_usd": null,
+   "reserve_off_bid_usd": null,
+   "seller_reserve": {
+    "price_usd": null,
+    "price_is_exact": false,
+    "price_source": null,
+    "scope": "latest_observed_auction_cycle",
+    "reserve_off_bid_usd": null,
+    "reserve_off_previous_bid_usd": null,
+    "reserve_off_observed_at": null,
+    "status": "unknown",
+    "last_unmet_bid_usd": null,
+    "first_met_bid_usd": null,
+    "inferred_range_usd": null,
+    "latest_signal": null,
+    "cycle_key": null,
+    "observed_at": null,
+    "observations": 0
+   },
+   "estimated_cost": null
+  },
+  "location": {
+   "display": "Cookstown (ON)",
+   "send_from": "Chicago",
+   "state": null
+  },
+  "seller": {
+   "name": "Trusted Dealer",
+   "type": "dealer",
+   "class": "bg-warning-F6AD71",
+   "text_class": "text-warning",
+   "name_source": "copart_scn",
+   "type_source": "seller_name",
+   "type_is_inferred": true
+  },
+  "condition": {
+   "run_condition": {
+    "value": "RUNS AND DRIVES",
+    "label": "Run & Drive",
+    "class_hint": "success"
+   },
+   "has_key": true,
+   "loss": null,
+   "primary_damage": "Minor dent/scratches",
+   "secondary_damage": null
+  },
+  "odometer": {
+   "mi": 86667,
+   "km": 139477
+  },
+  "vehicle_specs": {
+   "exterior_color": "Blue",
+   "engine": {
+    "raw": "U",
+    "size_l": null,
+    "hp": null,
+    "layout": null
+   },
+   "transmission": "Automatic",
+   "fuel_type": "Electric",
+   "drive_type": "REAR WHEEL DRIVE",
+   "body_style": "Hatchback 4dr",
+   "airbags": null,
+   "restraint_system": null
+  },
+  "sale_document": {
+   "variant_id": "cfb5afe40273f31e5c8954b38a981adafa3b37a881cf3a66780b021a7b9e7b81",
+   "source_name": "PERMIT NO BRAND - UNFIT",
+   "name": "PERMIT NO BRAND - UNFIT",
+   "raw_name": "ON - Permit No Brand - Unfit",
+   "issuing_state": "ON",
+   "type": "other",
+   "export": true,
+   "registration": true,
+   "is_pending": false,
+   "pending_status": "unknown",
+   "pending_source": null,
+   "page_id": 1,
+   "sale_document_group": "warning"
+  },
+  "media": {
+   "thumbs_count": 12,
+   "images_count": 12,
+   "items_count": 12,
+   "has_video": false,
+   "has_360": false,
+   "thumbs": [
+    "https://cs.copart.com/v1/AUTH_svc.pdoc00001/lpp/0726/ae205c36b960418f959d7c36eb200338_ful.jpg"
+   ],
+   "items": []
+  },
+  "facility": {
+   "id": 212,
+   "state": "ON",
+   "zip": "L0L1L0",
+   "lat": 44.1783342,
+   "lng": -79.6624242,
+   "office_name": "ON - COOKSTOWN",
+   "address": "5046 5th Side Road",
+   "city": "COOKSTOWN",
+   "source_location_name": "ON - COOKSTOWN",
+   "is_offsite": false,
+   "storage_location_id": null,
+   "storage_facility_id": 212,
+   "canonical": {
+    "id": 212,
+    "name": "ON - COOKSTOWN",
+    "address": "5046 5th Side Road",
+    "city": "COOKSTOWN",
+    "state": "ON",
+    "zip": "L0L 1L0",
+    "lat": 44.1783342,
+    "lng": -79.6624242,
+    "url": "/locations/cookstown-on-212"
+   }
+  },
+  "distance": null,
+  "updated_at": "2026-12-29T22:06:15.000000Z",
+  "added_at": "2026-10-02T15:32:50+00:00"
+ }
+}

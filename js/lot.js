@@ -72,7 +72,9 @@ function flash(el) {
 }
 
 /* ---------- Картка авто зверху розрахунку + скидання посилання ---------- */
-const LOT_HINT = '<p class="note">Працює тільки для посилань Copart. Рік, паливо й локація беруться з посилання. Об\'єм двигуна введіть вручну.</p>';
+const LOT_HINT_BASIC = '<p class="note">Працює тільки для посилань Copart. Рік, паливо й локація беруться з посилання. Об\'єм двигуна введіть вручну.</p>';
+const LOT_HINT_API = '<p class="note">Вставте посилання на лот Copart або IAAI: підтягнуться ставка, Buy Now, рік, паливо, двигун, локація та історія торгів.</p>';
+const lotHint = () => (window.LotApi && window.LotApi.enabled() ? LOT_HINT_API : LOT_HINT_BASIC);
 let applying = false;   // true, поки applyLot сам змінює поля
 
 function titleCase(slugTitle) {
@@ -94,11 +96,66 @@ function clearLot(reason) {
   $('lotUrl').value = '';
   hideBanner();
   $('lotInfo').innerHTML = reason
-    ? `<ul class="chips"><li class="warn"><b>Посилання скинуто</b><em>${reason}</em></li></ul>` + LOT_HINT
-    : LOT_HINT;
+    ? `<ul class="chips"><li class="warn"><b>Посилання скинуто</b><em>${reason}</em></li></ul>` + lotHint()
+    : lotHint();
 }
 
-function applyLot() {
+/* Режим із сервісом лотів: дані, ставка, Buy Now й історія з Apibara (Copart і IAAI) */
+const FUEL_BTN = { petrol: 'petrol', hybrid: 'hybrid', electric: 'electric', diesel: 'diesel' };
+const PRICE_NOTE = { bid: 'Поточна ставка', buy_now: 'Buy Now', sold: 'Продано за' };
+let lotSeq = 0;
+
+function applyLotData(d, raw) {
+  const v = d.vehicle;
+  applying = true;   // програмні зміни полів не повинні скидати посилання
+  document.querySelector(`#auctionSeg [data-value="${v.platform}"]`).click();
+  if (v.fuel) document.querySelector(`#fuelSeg [data-value="${FUEL_BTN[v.fuel]}"]`).click();
+  if (v.year) { $('carYear').value = String(Math.min(2026, Math.max(2007, v.year))); flash($('carYear')); }
+  if (v.fuel !== 'electric' && v.engine_l) { $('engineVolume').value = Math.round(v.engine_l * 1000); flash($('engineVolume')); }
+  const site = LotApi.mapSite(v, LOGISTICS[v.platform]);
+  if (site.site) { $('siteName').value = site.site; flash($('siteName')); }
+  const price = LotApi.pickPrice(v);
+  const cad = v.currency === 'CAD';
+  const toUsd = (n) => (cad ? Math.round(n / CA_DEFAULT_RATE) : n);   // лот із Канади: суми в CAD → USD за курсом Канади
+  if (price.value) { $('carPrice').value = toUsd(price.value); flash($('carPrice')); }
+  applying = false;
+  calculate();
+  window.currentLot = {
+    title: titleCase(String(v.title || `Лот ${v.lot}`).toLowerCase()), lot: v.lot, site: site.site || v.location.display, fuel: FUEL_UA[v.fuel],
+    url: raw, note: price.value ? `${PRICE_NOTE[price.kind]} ${LotApi.money(price.value, v.currency)}${cad ? ` (≈ ${LotApi.money(toUsd(price.value))})` : ''}` : '',
+  };
+  $('lotInfo').innerHTML = LotApi.renderCard(d, { site, price, tab: 'ua', toField: toUsd, priceExtra: cad && price.value ? `≈ ${LotApi.money(toUsd(price.value))} за курсом ${CA_DEFAULT_RATE}` : '' });
+}
+
+async function applyLot() {
+  const raw = $('lotUrl').value.trim();
+  if (!(window.LotApi && LotApi.enabled()) || !raw || !parseLotUrl(raw)) { applyLotSlug(); return; }
+  const seq = ++lotSeq;
+  $('lotInfo').innerHTML = '<p class="note">Завантажую дані лота…</p>';
+  $('lotBtn').disabled = true;
+  try {
+    const d = await LotApi.fetchLot(raw);
+    if (seq === lotSeq) applyLotData(d, raw);
+  } catch (e) {
+    if (seq !== lotSeq) return;
+    applyLotSlug();   // запасний режим: те, що вдається розібрати з самого посилання
+    $('lotInfo').insertAdjacentHTML('afterbegin', `<p class="note ws-hint">${LotApi.esc(e.message)} Показано лише дані з посилання.</p>`);
+  } finally {
+    if (seq === lotSeq) $('lotBtn').disabled = false;
+  }
+}
+
+/* Кнопки вибору ціни в картці лота: ставка / Buy Now */
+$('lotInfo').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-price]'); if (!b) return;
+  $('carPrice').value = b.dataset.price;
+  $('carPrice').dispatchEvent(new Event('input', { bubbles: true }));
+  b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  if (window.currentLot) window.currentLot.note = `${PRICE_NOTE[b.dataset.kind] || 'Ціна'} ${b.dataset.note || LotApi.money(Number(b.dataset.price))}${b.dataset.cur === 'CAD' ? ` (≈ $${b.dataset.price})` : ''}`;
+  flash($('carPrice'));
+});
+
+function applyLotSlug() {
   const info = $('lotInfo');
   const p = parseLotUrl($('lotUrl').value);
   if (!p) {
@@ -143,7 +200,7 @@ function applyLot() {
 $('siteName').addEventListener('change', () => { if (!applying && window.currentLot) clearLot('Ви змінили локацію'); });
 $('auctionSeg').addEventListener('click', () => { if (!applying && window.currentLot) clearLot('Ви змінили аукціон'); });
 // Поле посилання очищено вручну → прибираємо картку
-$('lotUrl').addEventListener('input', () => { if (!$('lotUrl').value.trim()) { hideBanner(); $('lotInfo').innerHTML = LOT_HINT; } });
+$('lotUrl').addEventListener('input', () => { if (!$('lotUrl').value.trim()) { lotSeq++; hideBanner(); $('lotInfo').innerHTML = lotHint(); } });
 
 /* ---------- Те саме для Європи: посилання → аукціон і локація відправлення ---------- */
 const EU_LOT_HINT = '<p class="note">Працює тільки для посилань Copart. Аукціон і локація беруться з посилання. Вартість покупки й об\'єм двигуна введіть вручну.</p>';
@@ -201,7 +258,9 @@ $('euLotUrl').addEventListener('paste', () => setTimeout(applyLotEu, 0));
 
 /* ---------- Канада: посилання → рік, паливо, майданчик і порт відправки ---------- */
 const CA_PROVINCES = new Set(['ab', 'bc', 'mb', 'nb', 'nl', 'ns', 'on', 'pe', 'qc', 'sk']);
-const CA_LOT_HINT = '<p class="note">Працює тільки для посилань Copart. Рік, паливо, майданчик і порт відправки беруться з посилання. Вартість покупки введіть вручну.</p>';
+const CA_LOT_HINT_BASIC = '<p class="note">Працює тільки для посилань Copart. Рік, паливо, майданчик і порт відправки беруться з посилання. Вартість покупки введіть вручну.</p>';
+const CA_LOT_HINT_API = '<p class="note">Вставте посилання на лот Copart (copart.ca або copart.com): підтягнуться ставка в CAD, Buy Now, рік, паливо, двигун, майданчик, порт відправки та історія торгів.</p>';
+const caHint = () => (window.LotApi && window.LotApi.enabled() ? CA_LOT_HINT_API : CA_LOT_HINT_BASIC);
 let applyingCa = false;
 window.currentLotCa = null;
 
@@ -259,11 +318,71 @@ function clearLotCa(reason) {
   $('caLotUrl').value = '';
   window.currentLotCa = null;
   $('caLotInfo').innerHTML = reason
-    ? `<ul class="chips"><li class="warn"><b>Посилання скинуто</b><em>${reason}</em></li></ul>` + CA_LOT_HINT
-    : CA_LOT_HINT;
+    ? `<ul class="chips"><li class="warn"><b>Посилання скинуто</b><em>${reason}</em></li></ul>` + caHint()
+    : caHint();
 }
 
-function applyLotCa() {
+/* Режим із сервісом лотів для Канади: суми з лота — в CAD, вони підставляються в поле «Ставка в CAD» (далі курс 1.3 → USD) */
+let caSeq = 0;
+function applyCaData(d, raw) {
+  const v = d.vehicle, loc = v.location;
+  applyingCa = true;   // програмні зміни полів не повинні скидати посилання
+  document.querySelector('#caAuctionSeg [data-value="copart"]').click();
+  const prov = String(loc.state || '').toLowerCase();
+  const hit = CA_PROVINCES.has(prov) ? findCaYard(prov, String(loc.city || '').split(/\s+/).filter(Boolean)) : null;
+  if (hit) {
+    document.querySelector(`#caHubSeg [data-value="${hit.hub}"]`).click();
+    const opt = [...$('caYard').options].find((o) => o.value === hit.yard.n);
+    if (opt) { $('caYard').value = hit.yard.n; flash($('caYard')); }
+  }
+  if (v.fuel) document.querySelector(`#caFuelSeg [data-value="${FUEL_BTN[v.fuel]}"]`).click();
+  if (v.year) { $('caYear').value = String(v.year < 2008 ? 2007 : Math.min(2026, v.year)); flash($('caYear')); }
+  if (v.fuel !== 'electric' && v.engine_l) { $('caVolume').value = Math.round(v.engine_l * 1000); flash($('caVolume')); }
+  const price = LotApi.pickPrice(v);
+  if (price.value) {
+    const fieldId = v.currency === 'CAD' ? 'caCad' : 'caPrice';   // CAD-поле перераховується в USD за курсом
+    $(fieldId).value = String(price.value); $(fieldId).dispatchEvent(new Event('input', { bubbles: true })); flash($(fieldId));
+  }
+  applyingCa = false;
+  calcCa();
+  window.currentLotCa = {
+    title: titleCase(String(v.title || `Лот ${v.lot}`).toLowerCase()), lot: v.lot, site: hit ? hit.yard.n : loc.display, fuel: FUEL_UA[v.fuel], url: raw,
+    note: price.value ? `${PRICE_NOTE[price.kind]} ${LotApi.money(price.value, v.currency)}` : '',
+  };
+  const locChips = `<li class="${hit ? 'ok' : 'warn'}"><span class="k">Майданчик</span><b>${LotApi.esc(hit ? hit.yard.n : (loc.display || '—'))}</b><span class="s">${hit ? '✓' : '!'}</span>` +
+    `<em>${hit ? 'Порт відправки: ' + hit.hub + ' (можна змінити)' : 'Немає в списку Канади — оберіть вручну'}</em></li>`;
+  $('caLotInfo').innerHTML = LotApi.renderCard(d, { price, tab: 'ca', locChips });
+}
+
+async function applyLotCa() {
+  const raw = $('caLotUrl').value.trim();
+  if (!(window.LotApi && LotApi.enabled()) || !raw || !parseLotUrl(raw)) { applyLotCaSlug(); return; }
+  const seq = ++caSeq;
+  $('caLotInfo').innerHTML = '<p class="note">Завантажую дані лота…</p>';
+  $('caLotBtn').disabled = true;
+  try {
+    const d = await LotApi.fetchLot(raw);
+    if (seq === caSeq) applyCaData(d, raw);
+  } catch (e) {
+    if (seq !== caSeq) return;
+    applyLotCaSlug();   // запасний режим: те, що вдається розібрати з самого посилання
+    $('caLotInfo').insertAdjacentHTML('afterbegin', `<p class="note ws-hint">${LotApi.esc(e.message)} Показано лише дані з посилання.</p>`);
+  } finally {
+    if (seq === caSeq) $('caLotBtn').disabled = false;
+  }
+}
+
+/* Кнопки вибору ціни в картці лота (Канада): суми в CAD йдуть у поле «Ставка в CAD» */
+$('caLotInfo').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-price]'); if (!b) return;
+  const fieldId = b.dataset.cur === 'CAD' ? 'caCad' : 'caPrice';
+  $(fieldId).value = b.dataset.price; $(fieldId).dispatchEvent(new Event('input', { bubbles: true }));
+  b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  if (window.currentLotCa) window.currentLotCa.note = `${PRICE_NOTE[b.dataset.kind] || 'Ціна'} ${b.dataset.note}`;
+  flash($(fieldId));
+});
+
+function applyLotCaSlug() {
   const info = $('caLotInfo');
   const p = parseCaLotUrl($('caLotUrl').value);
   if (!p) {
@@ -306,7 +425,7 @@ function applyLotCa() {
 $('caYard').addEventListener('change', () => { if (!applyingCa && window.currentLotCa) clearLotCa('Ви змінили майданчик'); });
 $('caHubSeg').addEventListener('click', () => { if (!applyingCa && window.currentLotCa) clearLotCa('Ви змінили порт відправки'); });
 $('caAuctionSeg').addEventListener('click', () => { if (!applyingCa && window.currentLotCa) clearLotCa('Ви змінили аукціон'); });
-$('caLotUrl').addEventListener('input', () => { if (!$('caLotUrl').value.trim()) { window.currentLotCa = null; $('caLotInfo').innerHTML = CA_LOT_HINT; } });
+$('caLotUrl').addEventListener('input', () => { if (!$('caLotUrl').value.trim()) { caSeq++; window.currentLotCa = null; $('caLotInfo').innerHTML = caHint(); } });
 $('caLotBtn').addEventListener('click', applyLotCa);
 $('caLotUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyLotCa(); });
 $('caLotUrl').addEventListener('paste', () => setTimeout(applyLotCa, 0));
@@ -314,3 +433,9 @@ $('caLotUrl').addEventListener('paste', () => setTimeout(applyLotCa, 0));
 $('lotBtn').addEventListener('click', applyLot);
 $('lotUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyLot(); });
 $('lotUrl').addEventListener('paste', () => setTimeout(applyLot, 0));
+
+// Початкова підказка залежить від того, чи налаштований сервіс лотів (його адреса може завантажитись із локального файлу)
+window.addEventListener('load', () => {
+  if (!window.currentLot && !$('lotUrl').value.trim()) $('lotInfo').innerHTML = lotHint();
+  if (!window.currentLotCa && !$('caLotUrl').value.trim()) $('caLotInfo').innerHTML = caHint();
+});

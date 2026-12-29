@@ -1,0 +1,8 @@
+APIBARA_KEY=
+TEAM_CODE=test-team-code
+WEBHOOK_SECRET=whsecret123
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_BOT_USERNAME=
+TELEGRAM_API_BASE=https://api.telegram.org
+TELEGRAM_GROUP_ID=
+# CHECK_HOUR_KYIV=16   # година щоденної перевірки за Києвом (для локальної перевірки розкладу вкажіть поточну)

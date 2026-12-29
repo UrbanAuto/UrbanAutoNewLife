@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2339a0ff'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='800' font-size='20' text-anchor='middle' fill='%2307122b'%3EU%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=20261219a" />
+  <link rel="stylesheet" href="css/style.css?v=20261230a" />
 </head>
 <body>
   <header class="top">
@@ -22,6 +22,7 @@
         <button type="button" role="tab" data-mode="ca" aria-selected="false">🇨🇦 Канада</button>
       </div>
       <div class="modes" id="toolSwitch" role="tablist" aria-label="Інструменти">
+        <button type="button" role="tab" data-mode="pins" aria-selected="false">📌 Пошуки</button>
         <button type="button" role="tab" data-mode="ws" aria-selected="false">🏷️ Free Window Sticker</button>
       </div>
     </div>
@@ -29,9 +30,9 @@
 
   <main class="layout" id="uaView">
     <section class="card lotbox" style="grid-column:1/-1">
-      <h2>Авто за посиланням <span class="tag">тільки Copart</span></h2>
+      <h2>Авто за посиланням <span class="tag">Copart · IAAI</span></h2>
       <div class="lotline">
-        <input id="lotUrl" type="url" placeholder="Вставте посилання на лот Copart" />
+        <input id="lotUrl" type="url" placeholder="Вставте посилання на лот Copart або IAAI" />
         <button type="button" id="lotBtn">Заповнити</button>
       </div>
       <div id="lotInfo" class="lotinfo"><p class="note">Працює тільки для посилань Copart. Рік, паливо й локація беруться з посилання. Об'єм двигуна введіть вручну.</p></div>
@@ -313,6 +314,68 @@
     </aside>
   </main>
 
+  <!-- ЗАКРІПЛЕНІ ПОШУКИ: менеджер фіксує, яке авто шукає; коли воно з'явиться на торгах із датою — сповіщення в Telegram -->
+  <main class="layout" id="pinView" hidden>
+    <section class="card" id="pinGate" style="grid-column:1/-1" hidden>
+      <h2>Закріплені пошуки</h2>
+      <p class="note" id="pinGateNote">Введіть код доступу команди, щоб бачити й додавати пошуки.</p>
+      <div class="lotline">
+        <input id="pinCode" type="password" autocomplete="off" placeholder="Код доступу команди" />
+        <button type="button" id="pinLogin">Увійти</button>
+      </div>
+      <div class="ws-status" id="pinGateStatus" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card form" id="pinFormCard" hidden>
+      <h2>Закріпити авто <span class="tag">пошук</span></h2>
+      <label class="field">
+        <span class="label">Менеджер</span>
+        <input id="pinManager" type="text" maxlength="40" autocomplete="off" placeholder="Ваше ім'я" />
+      </label>
+      <div class="row2">
+        <label class="field"><span class="label">Марка</span>
+          <input id="pinMake" type="text" list="pinMakes" maxlength="40" autocomplete="off" placeholder="BMW" /></label>
+        <label class="field"><span class="label">Модель</span>
+          <input id="pinModel" type="text" maxlength="40" autocomplete="off" placeholder="X5" /></label>
+      </div>
+      <datalist id="pinMakes"></datalist>
+      <div class="row2">
+        <label class="field"><span class="label">Рік від</span>
+          <input id="pinYearFrom" type="number" inputmode="numeric" min="1980" max="2035" placeholder="2018" /></label>
+        <label class="field"><span class="label">Рік до</span>
+          <input id="pinYearTo" type="number" inputmode="numeric" min="1980" max="2035" placeholder="2023" /></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span class="label">Ставка до, $</span>
+          <input id="pinPrice" type="number" inputmode="numeric" min="1" step="100" placeholder="15000" /></label>
+        <label class="field"><span class="label">Аукціон</span>
+          <select id="pinPlatform"><option value="">Copart і IAAI</option><option value="copart">Copart</option><option value="iaai">IAAI</option></select></label>
+      </div>
+      <label class="field">
+        <span class="label">VIN або пошуковий рядок <em>необов'язково</em></span>
+        <input id="pinQuery" type="text" maxlength="60" autocomplete="off" placeholder="WBA4J7C55KBM75906" />
+      </label>
+      <label class="field">
+        <span class="label">Коментар <em>для кого авто</em></span>
+        <input id="pinNote" type="text" maxlength="300" autocomplete="off" placeholder="Клієнт Олег, чорний, без пошкоджень салону" />
+      </label>
+      <p class="note pin-sched">Дату торгів вказувати не треба: сервіс сам знайде авто з призначеною датою. Перевірка — щодня о 16:00 за Києвом, а новий пошук перевіряється одразу.</p>
+      <button type="button" class="primary-btn" id="pinAdd">📌 Закріпити пошук</button>
+      <div class="ws-status" id="pinStatus" role="status" aria-live="polite"></div>
+
+      <div class="tg-box" id="pinTg">
+        <div><b>Сповіщення в Telegram</b><p class="note" id="pinTgNote">Вкажіть ім'я й підключіть Telegram, щоб повідомлення приходили вам особисто.</p></div>
+        <button type="button" class="chipbtn" id="pinTgBtn">Підключити Telegram</button>
+      </div>
+    </section>
+
+    <aside class="card result" id="pinListCard" hidden>
+      <div class="pin-head"><h2>Хто що шукає</h2><button type="button" class="linkbtn" id="pinRefresh">Оновити</button><button type="button" class="linkbtn" id="pinLogout">Вийти</button></div>
+      <div class="chipbtns" id="pinFilter"></div>
+      <div id="pinList" class="pinlist"></div>
+    </aside>
+  </main>
+
   <!-- FREE WINDOW STICKER: безкоштовний window sticker (PDF) за VIN -->
   <main class="layout" id="wsView" hidden>
     <section class="card form">
@@ -362,10 +425,13 @@
   <script src="js/data/eu-manheim-data.js"></script>
   <script src="js/data/ca-data.js?v=20261123l"></script>
   <script src="js/app.js?v=20261123l"></script>
-  <script src="js/lot.js?v=20261123l"></script>
-  <script src="js/eu.js?v=20261219a"></script>
-  <script src="js/ca.js?v=20261123l"></script>
-  <script src="js/copy.js?v=20261123l"></script>
+  <script src="js/lotapi.js?v=20261230a"></script>
+  <script src="js/lot.js?v=20261230a"></script>
+  <script src="js/eu.js?v=20261230a"></script>
+  <script src="js/ca.js?v=20261230a"></script>
+  <script src="js/copy.js?v=20261230a"></script>
+  <script src="js/lots-config.js?v=20261230b"></script>
+  <script src="js/pins.js?v=20261230a"></script>
   <script src="js/sticker-config.js?v=20261219b"></script>
   <script src="js/sticker.js?v=20261219b"></script>
   <script src="js/snow.js"></script>

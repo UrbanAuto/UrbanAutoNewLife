@@ -1,0 +1,192 @@
+{
+ "ok": true,
+ "data": {
+  "slug_vin": "2009-bmw-335i-WBAWL73549P181574",
+  "vin": "WBAWL73549P181574",
+  "platform": "iaai",
+  "platform_id": 2,
+  "lot_number": "46598546",
+  "source_detail_id": "47099014",
+  "ad": "2026-12-14T14:30:00+00:00",
+  "title": "2009 BMW 335I",
+  "year": 2009,
+  "make": "BMW",
+  "model": "335I",
+  "series": null,
+  "generation": null,
+  "type": "AUTOMOBILE",
+  "subLot": false,
+  "auction": {
+   "state": "finished",
+   "phase": "finished",
+   "phase_label": "Sold On Approval",
+   "result_confirmed": true,
+   "completion_source": "source_marker",
+   "is_bidding_now": null,
+   "live_window_expires_at": "2026-12-14T17:30:00+00:00",
+   "formatted": "Dec 14, 2026 16:30",
+   "full_date": "2026-12-14T14:30:00+00:00",
+   "diff_minutes": -22042,
+   "ad": "2026-12-14T14:30:00+00:00",
+   "countdown": {
+    "days": 0,
+    "hours": 0,
+    "minutes": 0
+   },
+   "is_timed": false,
+   "is_buy_now": false,
+   "auction_at": "2026-12-14T14:30:00+00:00",
+   "auction_date_pending": false,
+   "is_upcoming": false,
+   "timed_end_at": null,
+   "last_sold_day": "2026-12-14",
+   "last_sold_at": "2026-12-14T15:02:32+00:00",
+   "last_sold_status": "Sold on Approval",
+   "outcome_status": "Sold on Approval",
+   "auction_ended_at": "2026-12-14T15:02:32+00:00",
+   "outcome_observed_at": "2026-12-14T15:02:32+00:00",
+   "lot_removed": true,
+   "sold_buy_now": false,
+   "sold_timed": false
+  },
+  "pricing": {
+   "current_bid_usd": 325,
+   "current_bid_at": "2026-12-14T15:02:32+00:00",
+   "current_bid2_usd": 325,
+   "buy_now_usd": null,
+   "estimated_retail_value_usd": null,
+   "sale_price_usd": 325,
+   "last_sold_price_usd": 325,
+   "reserve_price_usd": null,
+   "reserve_off_bid_usd": null,
+   "seller_reserve": {
+    "price_usd": null,
+    "price_is_exact": false,
+    "price_source": null,
+    "scope": "latest_observed_auction_cycle",
+    "reserve_off_bid_usd": null,
+    "reserve_off_previous_bid_usd": null,
+    "reserve_off_observed_at": null,
+    "status": "unknown",
+    "last_unmet_bid_usd": null,
+    "first_met_bid_usd": null,
+    "inferred_range_usd": null,
+    "latest_signal": null,
+    "cycle_key": null,
+    "observed_at": null,
+    "observations": 0
+   },
+   "estimated_cost": {
+    "from": 1000,
+    "to": 2720,
+    "median": 1600,
+    "text": "$1,000 - $2,720",
+    "sample_count": 21,
+    "refinement_method": "engine_mileage",
+    "refinement_sample_count": 8,
+    "engine_size_l": 3,
+    "mileage_bucket": "125-200k",
+    "market_multiplier": 1.6,
+    "previous_high_bid_usd": 325
+   }
+  },
+  "location": {
+   "display": "Tifton (GA)",
+   "send_from": "Savannah",
+   "state": null
+  },
+  "seller": {
+   "name": "unknown",
+   "type": "unknown",
+   "class": "bg-282828",
+   "text_class": "text-primary",
+   "name_source": "unavailable",
+   "type_source": "unavailable",
+   "type_is_inferred": false
+  },
+  "condition": {
+   "run_condition": {
+    "value": "Stationary",
+    "label": "Stationary",
+    "class_hint": "warning"
+   },
+   "has_key": true,
+   "loss": null,
+   "primary_damage": "Front end",
+   "secondary_damage": null
+  },
+  "odometer": {
+   "mi": 178417,
+   "km": 287134
+  },
+  "vehicle_specs": {
+   "exterior_color": "Red",
+   "engine": {
+    "raw": "3.0L I-6 DI, DOHC, VVT, turbo, premium , 300HP",
+    "size_l": "3.0",
+    "hp": 300,
+    "layout": "I"
+   },
+   "transmission": "Automatic",
+   "fuel_type": "Gasoline",
+   "drive_type": "Rear Wheel Drive",
+   "body_style": "Convertible",
+   "airbags": "Intact",
+   "restraint_system": "Front impact airbag driver;Front side impact airbag driver;Front impact airbag passenger;Front side impact airbag passenger;Head airbag;Knee airbag"
+  },
+  "sale_document": {
+   "variant_id": "1ff5939e457977fdc2992477cf46304ca831e4271d44c7607e2b57f06828aa13",
+   "source_name": "REPOSSESSION PAPERWORK (Georgia)",
+   "name": "REPOSSESSION PAPERWORK",
+   "raw_name": "REPOSSESSION PAPERWORK (Georgia)",
+   "issuing_state": "GA",
+   "type": "danger",
+   "export": false,
+   "registration": false,
+   "is_pending": false,
+   "pending_status": "unknown",
+   "pending_source": null,
+   "page_id": 2,
+   "sale_document_group": "warning"
+  },
+  "media": {
+   "thumbs_count": 16,
+   "images_count": 16,
+   "items_count": 17,
+   "has_video": false,
+   "has_360": true,
+   "thumbs": [
+    "https://vis.iaai.com/resizer?imageKeys=47099014~SID~I1&width=400&height=300"
+   ],
+   "items": []
+  },
+  "facility": {
+   "id": 703,
+   "state": "GA",
+   "zip": "31794",
+   "lat": 31.40269,
+   "lng": -83.48977,
+   "office_name": "Tifton",
+   "address": "368 Oakridge Church Rd",
+   "city": "Tifton",
+   "source_location_name": "Tifton",
+   "is_offsite": false,
+   "storage_location_id": 2142975,
+   "storage_facility_id": 703,
+   "canonical": {
+    "id": 703,
+    "name": "Tifton",
+    "address": "368 Oakridge Church Rd.",
+    "city": "Tifton",
+    "state": "GA",
+    "zip": "31794",
+    "lat": 31.40269,
+    "lng": -83.48977,
+    "url": "/us/Locations/703"
+   }
+  },
+  "distance": null,
+  "updated_at": "2026-12-15T08:29:58.000000Z",
+  "added_at": "2026-11-13T08:59:47+00:00"
+ }
+}

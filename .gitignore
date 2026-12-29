@@ -4,3 +4,7 @@ js/sticker-config.local.js
 worker/.dev.vars
 worker/node_modules/
 worker/.wrangler/
+worker-lots/.dev.vars
+worker-lots/.wrangler/
+worker-lots/node_modules/
+js/lots-config.local.js

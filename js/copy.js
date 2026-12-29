@@ -15,6 +15,7 @@ function buildCopyText(data) {
   const carLines = car ? [
     `Авто : ${car.title}`,
     `Лот : ${car.lot}${car.site ? ` (${car.site})` : ''}`,
+    ...(car.note ? [`Ціна на лоті : ${car.note}`] : []),
     `Посилання : ${car.url}`,
   ] : [];
   // Дані авто — над лінією, розрахунок — під нею

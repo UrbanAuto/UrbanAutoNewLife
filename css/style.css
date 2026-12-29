@@ -209,3 +209,60 @@ input.vin { font-family: ui-monospace, 'SF Mono', Menlo, monospace; letter-spaci
 .recent:hover { border-color: var(--accent); }
 .recent b { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; letter-spacing: .04em; }
 .recent span { color: var(--muted); font-size: 12px; }
+
+/* ---------- Картка лота (Copart / IAAI через Apibara) ---------- */
+.lotcard { margin-top: 14px; padding: 14px; border-radius: 14px; background: var(--field); border: 1px solid var(--field-line); }
+.lc-top { display: flex; gap: 14px; align-items: flex-start; }
+.lc-photo { width: 132px; height: 99px; object-fit: cover; border-radius: 10px; flex: none; background: rgba(255,255,255,.06); }
+.lc-main { min-width: 0; flex: 1; }
+.lc-main > strong { display: block; font-size: 16px; line-height: 1.3; }
+.lc-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.lc-when { margin-top: 8px; font-size: 13.5px; }
+.lc-flag { padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+.lc-flag.bad { background: rgba(255,120,120,.16); color: #ff9a9a; }
+.lc-flag.warn { background: rgba(255,184,77,.16); color: #ffc46b; }
+.lc-prices { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13.5px; }
+.lc-prices b { font-variant-numeric: tabular-nums; }
+.lc-prices .muted, .muted { color: var(--muted); font-size: 12.5px; }
+.lc-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.lc-btns button { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--field-line); background: var(--card); color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .15s; }
+.lc-btns button:hover { border-color: var(--accent); }
+.lc-btns button.on { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+.lc-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.lc-note.warn { color: #ffc46b; }
+.lotcard .chips { margin-top: 12px; }
+.lc-hist { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lc-hist > b { font-size: 13px; }
+.lc-hist p { margin: 6px 0 8px; font-size: 13px; line-height: 1.45; }
+.lc-hist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lc-hist li { display: grid; grid-template-columns: 84px 1fr auto auto; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.04); font-size: 12.5px; }
+.lc-hist li.sold b { color: #7be0ab; } .lc-hist li.nosold { color: var(--muted); }
+.lc-hist li em { font-style: normal; font-size: 11px; color: var(--accent); }
+@media (max-width: 520px) { .lc-top { flex-direction: column; } .lc-photo { width: 100%; height: 170px; } .lc-hist li { grid-template-columns: 76px 1fr auto; } .lc-hist li em { display: none; } }
+
+/* ---------- Закріплені пошуки ---------- */
+.tg-box { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: var(--field); border: 1px dashed var(--field-line); }
+.tg-box .note { margin: 4px 0 0; font-size: 12px; }
+.tg-box .chipbtn { flex: none; }
+.pin-head { display: flex; align-items: baseline; gap: 14px; }
+.pin-head h2 { margin-right: auto; }
+.chipbtn.on { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+.pinlist { display: grid; gap: 10px; }
+.pin { padding: 12px 14px; border-radius: 12px; background: var(--field); border: 1px solid var(--field-line); font-size: 13px; line-height: 1.5; }
+.pin-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pin-top b { font-size: 15px; }
+.pin-badge { padding: 2px 9px; border-radius: 99px; background: var(--accent-soft); color: #9fd1ff; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.pin-crit, .pin-who, .pin-note, .pin-stat { margin-top: 4px; color: var(--muted); }
+.pin-who b { color: var(--ink); }
+.tgflag { padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+.tgflag.ok { background: rgba(74,216,141,.16); color: #7be0ab; } .tgflag.warn { background: rgba(255,184,77,.16); color: #ffc46b; }
+.pin-err { color: #ff9a9a; }
+.pin-actions { display: flex; gap: 16px; margin-top: 8px; }
+.linkbtn.danger { color: #ff9a9a; }
+.pin-alerts { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pin-lots { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pin-lots li { display: grid; gap: 2px; }
+.pin-lots a { color: #9fd1ff; font-weight: 700; text-decoration: none; } .pin-lots a:hover { text-decoration: underline; }
+.pin-lots span { color: var(--muted); font-size: 12px; } .pin-lots em { font-style: normal; color: #ffc46b; font-size: 11.5px; }
+.pin-sched { margin: 0 0 12px; font-size: 12.5px; }
