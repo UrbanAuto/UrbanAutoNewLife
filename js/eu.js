@@ -140,8 +140,8 @@ $('euAuctionSeg').addEventListener('click', (ev) => {
 });
 
 /* Перемикач Україна / Європа (вибір запам'ятовується) */
-const MODE_VIEWS = { ua: 'uaView', eu: 'euView', ca: 'caView', ws: 'wsView', pins: 'pinView' };
-const MODE_TITLES = { eu: 'Urban Auto — Європа', ca: 'Urban Auto — Канада', ws: 'Urban Auto — Free Window Sticker', pins: 'Urban Auto — Закріплені пошуки' };
+const MODE_VIEWS = { ua: 'uaView', eu: 'euView', ca: 'caView', hv: 'hvView', ws: 'wsView', pins: 'pinView' };
+const MODE_TITLES = { eu: 'Urban Auto — Європа', ca: 'Urban Auto — Канада', hv: 'Urban Auto — Спецтехніка', ws: 'Urban Auto — Free Window Sticker', pins: 'Urban Auto — Закріплені пошуки' };
 function setMode(mode) {
   if (!MODE_VIEWS[mode]) mode = 'ua';
   document.querySelectorAll('.modes button').forEach((x) => {   // країни + інструменти (Пошуки, Window Sticker)

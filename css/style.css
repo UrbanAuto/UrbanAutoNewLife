@@ -271,3 +271,23 @@ input.vin { font-family: ui-monospace, 'SF Mono', Menlo, monospace; letter-spaci
 .lot-state { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
 .pin-bulk { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .is-admin .pin-head h2::after { content: 'адмін'; margin-left: 10px; padding: 2px 9px; border-radius: 99px; background: rgba(255,184,77,.18); color: #ffc46b; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
+
+
+/* ---------- Спецтехніка ---------- */
+.warn-banner { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 18px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255,59,59,.12); border: 1px solid rgba(255,59,59,.55); color: #fff; font-weight: 800; letter-spacing: .05em; text-align: center; line-height: 1.2; }
+.warn-banner .ex { color: #ff2d2d; font-size: 24px; letter-spacing: 2px; line-height: 1; text-shadow: 0 0 12px rgba(255,45,45,.55); }
+.hv-ask { color: #ffb4b4; font-weight: 700; }
+.hv-logwarn { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,59,59,.1); border: 1px solid rgba(255,59,59,.35); color: #ffd0d0; font-size: 13px; font-weight: 600; }
+.hv-logwarn[hidden] { display: none; }
+.hv-ref { margin-top: 14px; }
+.hv-reflist { margin: 0 0 6px; padding-left: 18px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.hv-reflist li { margin: 4px 0; }
+.field[hidden] { display: none; }   /* .field задає display:block і перебивав би атрибут hidden */
+@media (max-width: 440px) { .warn-banner { gap: 8px; font-size: 13px; } .warn-banner .ex { font-size: 20px; } #hvView .total span { font-size: 13px; } }
+
+/* Три інструменти поруч не вміщаються на вузькому екрані: кнопки переходять на другий рядок */
+@media (max-width: 640px) {
+  .modebar .modes { display: flex; flex-wrap: wrap; width: 100%; }
+  .modebar .modes button { flex: 1 1 auto; padding: 0 10px; }
+}

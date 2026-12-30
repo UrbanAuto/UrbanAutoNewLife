@@ -18,9 +18,10 @@ function buildCopyText(data) {
     ...(car.note ? [`Ціна на лоті : ${car.note}`] : []),
     `Посилання : ${car.url}`,
   ] : [];
-  // Дані авто — над лінією, розрахунок — під нею
-  const lines = [...carLines, '=========================', ...data.lines.map(([k, v]) => `${k} : ${copyMoney(v)}`)];
-  lines.push('', `РАЗОМ ПІД КЛЮЧ: ${copyMoney(data.total)}`);
+  // Дані авто — над лінією, розрахунок — під нею (data.head — власні рядки над даними; значення-рядок виводиться як є)
+  const val = (v) => (typeof v === 'string' ? v : copyMoney(v));
+  const lines = [...(data.head || []), ...carLines, '=========================', ...data.lines.map(([k, v]) => `${k} : ${val(v)}`)];
+  lines.push('', `${data.totalLabel || 'РАЗОМ ПІД КЛЮЧ'}: ${copyMoney(data.total)}`);
   if (data.extra && data.extra.length) lines.push('', ...data.extra.map(([k, v]) => `${k} : ${copyMoney(v)}`));
   return lines.join('\n');
 }
@@ -38,7 +39,7 @@ async function copyText(text) {
 
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.copy-btn'); if (!btn) return;
-  const data = btn.dataset.copy === 'ca' ? { ...window.copyCa, car: window.currentLotCa } : btn.dataset.copy === 'eu' ? { ...window.copyEu, car: window.currentLotEu } : { ...window.copyUa, car: window.currentLot };
+  const data = btn.dataset.copy === 'hv' ? { ...window.copyHv } : btn.dataset.copy === 'ca' ? { ...window.copyCa, car: window.currentLotCa } : btn.dataset.copy === 'eu' ? { ...window.copyEu, car: window.currentLotEu } : { ...window.copyUa, car: window.currentLot };
   if (!data || !data.lines) return;
   const ok = await copyText(buildCopyText(data));
   const old = btn.dataset.label || (btn.dataset.label = btn.textContent);

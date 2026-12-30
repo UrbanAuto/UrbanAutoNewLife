@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2339a0ff'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='800' font-size='20' text-anchor='middle' fill='%2307122b'%3EU%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=20261231a" />
+  <link rel="stylesheet" href="css/style.css?v=20261231d" />
 </head>
 <body>
   <header class="top">
@@ -22,6 +22,7 @@
         <button type="button" role="tab" data-mode="ca" aria-selected="false">🇨🇦 Канада</button>
       </div>
       <div class="modes" id="toolSwitch" role="tablist" aria-label="Інструменти">
+        <button type="button" role="tab" data-mode="hv" aria-selected="false">🚜 Спецтехніка</button>
         <button type="button" role="tab" data-mode="pins" aria-selected="false">📌 Пошуки</button>
         <button type="button" role="tab" data-mode="ws" aria-selected="false">🏷️ Free Window Sticker</button>
       </div>
@@ -382,6 +383,96 @@
     </aside>
   </main>
 
+  <!-- СПЕЦТЕХНІКА: орієнтовне розмитнення (Литва → Україна); логістику менеджер запитує в Urban Auto -->
+  <main class="layout" id="hvView" hidden>
+    <section class="card form">
+      <h2>Параметри техніки · Спецтехніка</h2>
+      <label class="field">
+        <span class="label">Тип техніки</span>
+        <select id="hvType"></select>
+        <small class="note" id="hvCodeInfo"></small>
+      </label>
+      <label class="field" id="hvCodeField" hidden>
+        <span class="label">Код УКТЗЕД</span>
+        <input id="hvCode" type="text" inputmode="numeric" maxlength="14" placeholder="0000 00 00 00" />
+      </label>
+      <label class="field">
+        <span class="label">Модель, опис <em>для копіювання, необов'язково</em></span>
+        <input id="hvName" type="text" maxlength="80" placeholder="Напр. Kubota KX016-4, 2019" />
+      </label>
+      <div class="field">
+        <span class="label">Валюта покупки</span>
+        <div class="segmented" id="hvCurSeg" role="radiogroup" aria-label="Валюта покупки">
+          <button type="button" role="radio" data-value="EUR" class="on" aria-checked="true">EUR, €</button>
+          <button type="button" role="radio" data-value="USD" aria-checked="false">USD, $</button>
+        </div>
+      </div>
+      <label class="field">
+        <span class="label">Вартість техніки</span>
+        <div class="input-wrap"><span class="prefix" id="hvPricePfx">€</span>
+          <input id="hvPrice" type="number" inputmode="decimal" min="0" step="100" value="10000" /></div>
+      </label>
+      <label class="field repair">
+        <span class="label">Логістика Литва → Україна <em>запросіть вартість в Urban Auto</em></span>
+        <div class="input-wrap"><span class="prefix" id="hvLogPfx">€</span>
+          <input id="hvLogistics" type="number" inputmode="decimal" min="0" step="50" placeholder="не вказано" /></div>
+      </label>
+      <div class="row2">
+        <label class="field">
+          <span class="label">Послуга компанії, $</span>
+          <div class="input-wrap"><span class="prefix">$</span>
+            <input id="hvService" type="number" inputmode="decimal" min="0" step="50" value="700" placeholder="0" /></div>
+        </label>
+        <label class="field">
+          <span class="label">БЕП, $</span>
+          <div class="input-wrap"><span class="prefix">$</span>
+            <input id="hvBep" type="number" inputmode="decimal" min="0" step="10" value="650" placeholder="0" /></div>
+        </label>
+      </div>
+      <div class="row2">
+        <label class="field">
+          <span class="label">Ставка мита, %</span>
+          <input id="hvDuty" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="0" />
+        </label>
+        <label class="field" id="hvRateField">
+          <span class="label">Курс EUR → USD</span>
+          <input id="hvRate" type="number" inputmode="decimal" min="0.5" step="0.01" value="1.08" />
+        </label>
+      </div>
+      <small class="note">Ставки мита — за Митним тарифом України станом на 30.12.2026. Для техніки з ЄС із підтвердженням походження (EUR.1) мито може бути нижчим, а точний код УКТЗЕД підтверджує митний брокер.</small>
+    </section>
+
+    <aside class="card result">
+      <div class="warn-banner" role="alert"><span class="ex" aria-hidden="true">!!!</span><span>ОРІЄНТОВНИЙ ПРОРАХУНОК</span><span class="ex" aria-hidden="true">!!!</span></div>
+      <h2>Розрахунок · Спецтехніка</h2>
+      <dl id="hvRows" class="rows"></dl>
+      <details class="customs" id="hvCustoms" open>
+        <summary>Розмитнення: <b id="hvCustomsTotal">0</b><span class="chev"></span></summary>
+        <dl class="rows small">
+          <div><dt>Митна вартість <em>техніка + логістика</em></dt><dd id="hvCustomsValue">0</dd></div>
+          <div><dt id="hvDutyLabel">Ввізне мито</dt><dd id="hvDutySum">0</dd></div>
+          <div><dt>ПДВ (20%)</dt><dd id="hvVatSum">0</dd></div>
+        </dl>
+      </details>
+      <p class="hv-logwarn" id="hvLogWarn">Логістику запросіть в Urban Auto: у суму вона ще не входить.</p>
+      <div class="total">
+        <span id="hvTotalLabel">Загальна сума</span>
+        <strong id="hvTotal">$0</strong>
+      </div>
+      <button type="button" class="copy-btn" data-copy="hv">Копіювати розрахунок</button>
+      <details class="customs hv-ref">
+        <summary>Довідково: орієнтир логістики Литва → Україна<span class="chev"></span></summary>
+        <ul class="hv-reflist">
+          <li>Маршрут із Литви йде через Польщу: приблизно 1 200–1 500 км до Києва.</li>
+          <li>Низькорамний трал по Європі: ≈ 1,6–2,5 €/км (за оголошеннями перевізників).</li>
+          <li>Орієнтир на рейс для екскаватора 10–25 т: ≈ 2 000–3 500 €, без дозволів на негабарит.</li>
+          <li>Міні-екскаватор до ~6 т часто везуть звичайною платформою, це дешевше (потрібна пропозиція).</li>
+          <li>Це лише довідка. Остаточну ціну для клієнта повідомляє Urban Auto.</li>
+        </ul>
+      </details>
+    </aside>
+  </main>
+
   <!-- FREE WINDOW STICKER: безкоштовний window sticker (PDF) за VIN -->
   <main class="layout" id="wsView" hidden>
     <section class="card form">
@@ -433,9 +524,10 @@
   <script src="js/app.js?v=20261123l"></script>
   <script src="js/lotapi.js?v=20261230a"></script>
   <script src="js/lot.js?v=20261231a"></script>
-  <script src="js/eu.js?v=20261230a"></script>
+  <script src="js/eu.js?v=20261231c"></script>
   <script src="js/ca.js?v=20261230a"></script>
-  <script src="js/copy.js?v=20261230a"></script>
+  <script src="js/hv.js?v=20261231c"></script>
+  <script src="js/copy.js?v=20261231a"></script>
   <script src="js/lots-config.js?v=20261230b"></script>
   <script src="js/pins.js?v=20261231b"></script>
   <script src="js/sticker-config.js?v=20261219b"></script>
