@@ -280,9 +280,6 @@ input.vin { font-family: ui-monospace, 'SF Mono', Menlo, monospace; letter-spaci
 .hv-ask { color: #ffb4b4; font-weight: 700; }
 .hv-logwarn { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,59,59,.1); border: 1px solid rgba(255,59,59,.35); color: #ffd0d0; font-size: 13px; font-weight: 600; }
 .hv-logwarn[hidden] { display: none; }
-.hv-ref { margin-top: 14px; }
-.hv-reflist { margin: 0 0 6px; padding-left: 18px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.hv-reflist li { margin: 4px 0; }
 .field[hidden] { display: none; }   /* .field задає display:block і перебивав би атрибут hidden */
 @media (max-width: 440px) { .warn-banner { gap: 8px; font-size: 13px; } .warn-banner .ex { font-size: 20px; } #hvView .total span { font-size: 13px; } }
 
