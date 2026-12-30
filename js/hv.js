@@ -10,6 +10,7 @@
  * а точний код УКТЗЕД завжди підтверджує митний брокер.
  */
 const HV_VAT = 0.20;
+const HV_BEP = 650;   // БЕП, $ — фіксований збір (як у вкладці «Європа»), не редагується
 const HV_RATES_DATE = '30.12.2026';
 const HV_OTHER = 'other';
 const HV_GROUPS = [
@@ -42,7 +43,7 @@ const HV_ITEMS = HV_GROUPS.flatMap((g) => g.items);
 const hvItem = (id) => HV_ITEMS.find((i) => i.id === id) || HV_ITEMS[0];
 
 /* Чиста функція (без DOM). Усі суми в USD. Послуга компанії та БЕП — фіксовані збори, у митну вартість не входять. logistics = null, якщо ще не запитано в Urban Auto. */
-function calcHvBreakdown({ price, logistics, service, bep, dutyPct }) {
+function calcHvBreakdown({ price, logistics, service, bep = HV_BEP, dutyPct }) {
   price = num(price); service = num(service); bep = num(bep);
   const hasLogistics = logistics !== null && logistics !== undefined && String(logistics).trim() !== '' && num(logistics) > 0;
   const log = hasLogistics ? num(logistics) : 0;
@@ -87,7 +88,6 @@ function hvCalc() {
     price: hvToUsd($('hvPrice').value),
     logistics: String(logRaw).trim() === '' ? null : hvToUsd(logRaw),
     service: $('hvService').value,
-    bep: $('hvBep').value,
     dutyPct: $('hvDuty').value,
   });
   const cur = hvState.cur === 'EUR' ? ` <em>${fmt.format(num($('hvPrice').value))} €</em>` : '';
@@ -139,7 +139,7 @@ $('hvCurSeg').addEventListener('click', (ev) => {
 });
 $('hvType').addEventListener('change', hvApplyType);
 $('hvRate').addEventListener('input', () => { hvState.rateTouched = true; });
-['hvPrice', 'hvLogistics', 'hvService', 'hvBep', 'hvDuty', 'hvRate', 'hvName', 'hvCode'].forEach((id) => {
+['hvPrice', 'hvLogistics', 'hvService', 'hvDuty', 'hvRate', 'hvName', 'hvCode'].forEach((id) => {
   $(id).addEventListener('input', hvCalc); $(id).addEventListener('change', hvCalc);
 });
 document.addEventListener('modechange', (ev) => { if (ev.detail === 'hv') hvSyncRate(); });
